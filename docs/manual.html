@@ -93,7 +93,7 @@ code span.wa { color: #8f5902; font-weight: bold; font-style: italic; }
 <h1 class="title">sismom-subset — Manual de uso</h1>
 <p class="subtitle">Recorte por área, período e nível dos NetCDF do
 SisMOM (CPTEC/INPE)</p>
-<p class="date">Dezembro de 2026 · versão 1.12</p>
+<p class="date">Dezembro de 2026 · versão 1.13</p>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -196,7 +196,8 @@ variável</a></li>
 <li><a href="#leituras-em-paralelo" id="toc-leituras-em-paralelo"><span class="toc-section-number">14.1</span> Leituras em paralelo</a></li>
 <li><a href="#ajuste-automático-ao-hardware" id="toc-ajuste-automático-ao-hardware"><span class="toc-section-number">14.2</span> Ajuste automático ao
 hardware</a></li>
-<li><a href="#antes-e-depois" id="toc-antes-e-depois"><span class="toc-section-number">14.3</span> Antes e depois</a></li>
+<li><a href="#cache-local-de-metadados" id="toc-cache-local-de-metadados"><span class="toc-section-number">14.3</span> Cache local de metadados</a></li>
+<li><a href="#antes-e-depois" id="toc-antes-e-depois"><span class="toc-section-number">14.4</span> Antes e depois</a></li>
 </ul></li>
 <li><a href="#solução-de-problemas" id="toc-solução-de-problemas"><span class="toc-section-number">15</span> Solução de problemas</a></li>
 <li><a href="#como-funciona" id="toc-como-funciona"><span class="toc-section-number">16</span> Como funciona</a></li>
@@ -287,9 +288,9 @@ NetCDF que já existem). Direto do GitHub:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># a versão estável mais recente (tag stable, recomendada)</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable&quot;</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># uma versão específica (tag do GitHub)</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.12&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.13&quot;</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># o .whl anexado à release no GitHub</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.12-py3-none-any.whl[all]&quot;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.13-py3-none-any.whl[all]&quot;</span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># a partir de um clone do repositório (-e para editar o código)</span></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> <span class="st">&quot;.[all]&quot;</span></span></code></pre></div>
 <p>Depois de instalar, os comandos ficam disponíveis em qualquer
@@ -1707,8 +1708,10 @@ grade</td>
 </tr>
 <tr>
 <td><code>--max-gb</code></td>
-<td>volume máximo lido do servidor por variável (padrão 3;
-<code>0</code> = sem limite)</td>
+<td>volume máximo <strong>lido do servidor</strong> (comprimido) por
+variável (padrão 3; <code>0</code> = sem limite). O tamanho
+descomprimido aparece na linha <code>recorte</code>, e o espaço em disco
+do resultado é conferido antes de baixar</td>
 </tr>
 <tr>
 <td><code>-j</code>, <code>--jobs</code></td>
@@ -1730,6 +1733,11 @@ livre, até 16 GB; ou <code>SISMOM_MEM_GB</code>)</td>
 <tr>
 <td><code>--hardware</code></td>
 <td>mostra o paralelismo escolhido para a máquina e sai</td>
+</tr>
+<tr>
+<td><code>--no-stream</code></td>
+<td>baixa o recorte inteiro antes de converter, em vez de converter por
+blocos de tempo enquanto baixa</td>
 </tr>
 <tr>
 <td><code>--no-cache</code></td>
@@ -1896,7 +1904,48 @@ repetições, que vem da rede, foi maior que a diferença entre os dois. O
 ajuste faz diferença nas pontas: em máquinas pequenas, ele evita abrir
 conexões e lotes demais para a memória disponível, e em servidores com
 muitos núcleos e uma rede boa, ele usa mais conexões, sempre até o teto.
-## Cache local de metadados</p>
+## Recortes grandes: memória, disco e conversão em fluxo</p>
+<p>Desde a versão 1.13, o tamanho do recorte não limita mais a memória.
+O Eta <code>ta</code> com o domínio inteiro, 121 tempos e 22 níveis, por
+exemplo, lê 10,8 GB do servidor e tem uns 20 GB descomprimidos, mais que
+a memória livre da maioria das máquinas. A memória usada depende do
+ajuste ao hardware (os lotes de blocos), e não do tamanho do pedido:</p>
+<ul>
+<li><strong>Gravação:</strong> os blocos são gravados no NetCDF à medida
+que chegam, lote a lote.</li>
+<li><strong>Conversão:</strong> os formatos leem uma grade (um tempo e
+um nível) por vez. GrADS, binário, CSV e TXT são gravados aos pedaços, e
+a escala de cores dos PNG é calculada com uma amostra dos valores.</li>
+<li><strong>Conversão em fluxo:</strong> quando os formatos pedidos são
+todos de uma imagem por tempo e nível (<code>tif</code>,
+<code>cog</code>, <code>png</code>, <code>pnggeo</code>,
+<code>asc</code>, <code>xml</code>), sem <code>nc</code>, e o recorte
+passa de 256 MB descomprimidos, o script trabalha por blocos de tempo de
+uns 512 MB. Ele baixa um bloco, converte esse bloco numa outra thread
+enquanto baixa o seguinte e apaga o NetCDF temporário do bloco. A
+primeira imagem sai em segundos, e o disco temporário fica limitado a
+uns dois blocos. Nesse modo, a escala de cores de cada nível dos PNG é
+calculada no primeiro bloco e vale para os seguintes, então todas as
+imagens continuam comparáveis. Para baixar tudo antes de converter, use
+<code>--no-stream</code>.</li>
+<li><strong>Antes de baixar:</strong> a linha <code>recorte</code>
+mostra o volume a ler do servidor (o que o <code>--max-gb</code> limita)
+e o tamanho descomprimido. O script estima o espaço em disco do
+resultado (NetCDF, imagens, CSV…) e para antes de começar se ele não
+couber na pasta de saída. O <code>--dry-run</code> mostra essa
+estimativa.</li>
+</ul>
+<pre class="text"><code>$ sismom-subset -s eta -v ta -f cog png --max-gb 12 -o eta_ta/
+  recorte {&#39;time&#39;: 121, &#39;lev&#39;: 22, &#39;lat&#39;: 1061, &#39;lon&#39;: 1806}: 10,776 MB a ler do servidor (20,403 MB descomprimido)
+  em fluxo: 41 bloco(s) de até 3 tempo(s); cada bloco é convertido enquanto o seguinte é baixado
+  bloco 1/41 baixado; convertendo
+  ...</code></pre>
+<p>Num teste com 5 tempos e 22 níveis do <code>ta</code> do Eta (843 MB
+descomprimidos), o pico de memória caiu de 1,6 para 1,2 GB no recorte, e
+de 2,5 para 1,4 GB na conversão para GrADS, COG e PNG. Os arquivos
+gerados são idênticos aos da versão anterior. O tempo de recortes com
+PNG é dominado pelo desenho dos mapas, cerca de 1 s por imagem.</p>
+<h2 data-number="14.3" id="cache-local-de-metadados"><span class="header-section-number">14.3</span> Cache local de metadados</h2>
 <p>Na primeira vez que um arquivo é usado, o script guarda em disco a
 listagem da rodada, os metadados da variável (coordenadas, tempos,
 atributos e variáveis auxiliares), a posição dos blocos já consultados e
@@ -1923,7 +1972,7 @@ por arquivo usado.</li>
 mil blocos), isso exigia milhares de leituras pequenas e sequenciais, e
 o recorte parecia travado. Agora o script consulta só a posição dos
 blocos do recorte e guarda essas posições no cache.</p>
-<h2 data-number="14.3" id="antes-e-depois"><span class="header-section-number">14.3</span> Antes e depois</h2>
+<h2 data-number="14.4" id="antes-e-depois"><span class="header-section-number">14.4</span> Antes e depois</h2>
 <p>Medidas de 18/12/2026, no mesmo computador e na mesma rede, com a
 rodada 2026121500. Cada número vem de uma única execução, então tome
 como ordem de grandeza. “Primeira vez” é com o cache vazio. “Com cache”
@@ -1986,8 +2035,11 @@ anterior.</p>
 <li>Para baixar várias regiões do mesmo período, vale mais baixar uma
 vez o domínio maior e recortar localmente, porque o custo de leitura é o
 mesmo.</li>
-<li>O limite padrão de 3 GB evita downloads acidentais muito grandes.
-Ajuste com <code>--max-gb</code>.</li>
+<li>O limite padrão de 3 GB (lidos do servidor) evita downloads
+acidentais muito grandes. Ajuste com <code>--max-gb</code>. Recortes
+maiores que a memória funcionam (veja <a href="#recortes-grandes-memória-disco-e-conversão-em-fluxo">Recortes
+grandes</a>), mas confira o espaço em disco com
+<code>--dry-run</code>.</li>
 <li>Peça várias variáveis num só comando
 (<code>--var tas pr uas vas</code>), em vez de uma chamada por variável,
 para que elas sejam baixadas em paralelo.</li>
@@ -2100,9 +2152,9 @@ conversão.</li>
 <h1 data-number="17" id="anexo-api-http"><span class="header-section-number">17</span> Anexo: API HTTP</h1>
 <p>O mesmo recorte também está disponível como API web (FastAPI) no
 pacote <code>eta-subset-api</code>. Para rodar:</p>
-<div class="sourceCode" id="cb90"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb90-1"><a href="#cb90-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
+<div class="sourceCode" id="cb91"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb91-1"><a href="#cb91-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
 <p>Exemplo de chamada:</p>
-<div class="sourceCode" id="cb91"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb91-1"><a href="#cb91-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
+<div class="sourceCode" id="cb92"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb92-1"><a href="#cb92-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
 <p>A documentação interativa fica em
 <code>http://localhost:8000/docs</code>. Hoje a API atende só à fonte
 <code>eta</code>.</p>

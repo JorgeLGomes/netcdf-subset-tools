@@ -3,6 +3,13 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.13 (18/12/2026)
+
+- Correção: recortes grandes (ex.: Eta `ta` com o domínio inteiro, 121 tempos e 22 níveis, uns 20 GB descomprimidos) eram mortos por falta de memória (`Killed`) depois do download. A verificação de "todos os valores ausentes" lia o recorte inteiro, e as conversões carregavam tudo na memória. Agora as duas leem um tempo/nível por vez.
+- GrADS, binário, CSV e TXT são gravados aos pedaços, e a escala de cores dos PNG usa uma amostra dos valores.
+- Conversão em fluxo: `tif`, `cog`, `png`, `pnggeo`, `asc` e `xml` de recortes grandes são gerados por blocos de tempo, cada bloco convertido enquanto o seguinte é baixado (`--no-stream` desliga).
+- Antes de baixar, o script mostra o tamanho descomprimido e confere se o resultado cabe no disco. O `--max-gb` continua medindo o que é lido do servidor (comprimido), e o manual passa a dizer isso.
+
 ## v1.12 (18/12/2026)
 
 - Paralelismo ajustado automaticamente ao hardware: variáveis em paralelo (metade dos núcleos, até 8, limitado pela memória livre), conexões ao servidor (4 por núcleo, de 8 até 32), threads de descompressão (uma por núcleo, até 16) e tamanho dos lotes de blocos (cabem em 40% da memória livre). Respeita a afinidade de CPU e os limites de contêiner (cgroups).

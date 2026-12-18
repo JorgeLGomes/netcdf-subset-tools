@@ -1082,8 +1082,31 @@ class ConvertError(Exception):
 
 # ------------------------------------------------------------ leitura ---
 
+EAGER_BYTES = 256 * 2**20  # recortes até este tamanho são carregados inteiros (mais rápido)
+
+
+class _Slab:
+    """Acesso a (time, z, lat, lon) lendo do disco só o pedaço indexado. Usado quando o
+    recorte é grande demais para a memória: f.data[it, iz] lê uma grade por vez."""
+
+    def __init__(self, da):
+        self.da = da
+        self.shape = tuple(int(n) for n in da.shape)
+        self.ndim = len(self.shape)
+        self.dtype = np.dtype("f4")
+        self.nbytes = int(np.prod(self.shape)) * 4
+
+    def __getitem__(self, key):
+        return np.asarray(self.da[key].values, dtype="f4")
+
+    def __array__(self, dtype=None, copy=None):  # leitura inteira: só por quem pediu
+        return np.asarray(self.da.values, dtype=dtype or "f4")
+
+
 class Field:
-    """Variável principal de um NetCDF, já organizada como (time, z, lat, lon)."""
+    """Variável principal de um NetCDF, já organizada como (time, z, lat, lon).
+    f.data[it, iz] devolve uma grade (lat, lon) em float32, com NaN onde não há dado;
+    recortes grandes não são carregados inteiros na memória."""
 
     def __init__(self, path: str, var: str | None = None):
         ds = xr.open_dataset(path, mask_and_scale=True)
@@ -1126,7 +1149,9 @@ class Field:
         if lon.size and lon.min() > 180:     # 0..360 -> -180..180 quando não cruza Greenwich
             lon = lon - 360.0
         self.lat, self.lon = lat, lon
-        self.data = np.asarray(da.values, dtype="f4")  # NaN onde não há dado
+        nbytes = int(np.prod(da.shape)) * 4
+        self.data = (np.asarray(da.values, dtype="f4") if nbytes <= EAGER_BYTES
+                     else _Slab(da))  # NaN onde não há dado
         self.has_z = self.zdim != "__z"
         self.levels = np.asarray(da[self.zdim].values, dtype="f8") if self.has_z else None
         self.level_units = str(ds[self.zdim].attrs.get("units", "")) if self.has_z else ""
@@ -1194,29 +1219,32 @@ class Field:
 
 
 def _regular_grid(f: Field, fmt: str):
-    """Para formatos raster: devolve (dados, lat, lon) numa grade regular.
-    Se a grade não for regular (ex.: latitude gaussiana do BESM), interpola
-    linearmente só na latitude para espaçamento uniforme e avisa."""
-    data, lat, lon = f.data, f.lat, f.lon
+    """Para formatos raster: devolve (grade(it, iz), lat, lon, dx, dy), em que grade(it, iz)
+    lê uma grade por vez numa malha regular. Se a grade não for regular (ex.: latitude
+    gaussiana do BESM), interpola linearmente só na latitude e avisa."""
+    lat, lon = f.lat, f.lon
     dx, rx = f.spacing(lon, "lon")
     dy, ry = f.spacing(lat, "lat")
     if not rx:
         raise ConvertError(f"{fmt}: a longitude não tem espaçamento regular; use nc, grads, csv ou geojson")
-    if not ry:
-        new_lat = np.linspace(lat[0], lat[-1], lat.size)
-        warnings.warn(f"{fmt}: latitude com espaçamento irregular (grade não uniforme, como a gaussiana do BESM ou a do oceano global); "
-                      f"interpolada linearmente para {abs(new_lat[1]-new_lat[0]):.4f}°", stacklevel=3)
-        out = np.empty(data.shape[:2] + (new_lat.size, lon.size), "f4")
-        for it in range(data.shape[0]):
-            for iz in range(data.shape[1]):
-                for ix in range(lon.size):
-                    col = data[it, iz, :, ix]
-                    ok = np.isfinite(col)
-                    out[it, iz, :, ix] = (np.interp(new_lat, lat[ok], col[ok], left=np.nan, right=np.nan)
-                                          if ok.sum() > 1 else np.nan)
-        data, lat = out, new_lat
-        dy = float(new_lat[1] - new_lat[0]) if new_lat.size > 1 else dy
-    return data, lat, lon, abs(dx), abs(dy)
+    if ry:
+        return (lambda it, iz: f.data[it, iz]), lat, lon, abs(dx), abs(dy)
+    new_lat = np.linspace(lat[0], lat[-1], lat.size)
+    warnings.warn(f"{fmt}: latitude com espaçamento irregular (grade não uniforme, como a gaussiana do BESM ou a do oceano global); "
+                  f"interpolada linearmente para {abs(new_lat[1]-new_lat[0]):.4f}°", stacklevel=3)
+
+    def grid(it, iz):
+        src = f.data[it, iz]
+        out = np.empty((new_lat.size, lon.size), "f4")
+        for ix in range(lon.size):
+            col = src[:, ix]
+            ok = np.isfinite(col)
+            out[:, ix] = (np.interp(new_lat, lat[ok], col[ok], left=np.nan, right=np.nan)
+                          if ok.sum() > 1 else np.nan)
+        return out
+
+    dy = float(new_lat[1] - new_lat[0]) if new_lat.size > 1 else dy
+    return grid, new_lat, lon, abs(dx), abs(dy)
 
 
 # ------------------------------------------------------ info da grade ---
@@ -1298,9 +1326,8 @@ def _def_axis(name: str, vals: np.ndarray) -> str:
 
 def to_grads(f: Field, base: str, undef: float | None = None) -> list[str]:
     undef = float(undef if undef is not None else f.attrs.get("_FillValue", 1e20) or 1e20)
-    data = np.where(np.isfinite(f.data), f.data, undef).astype("<f4")
     bin_path, ctl_path = base + ".bin", base + ".ctl"
-    data.tofile(bin_path)  # ordem (t, z, y, x), y de sul para norte, x de oeste para leste
+    _write_slices(f, bin_path, undef)  # ordem (t, z, y, x), y de sul para norte, x de oeste para leste
     gname = "".join(c for c in f.name.lower() if c.isalnum())[:15] or "var"
     if f.times is not None and not f.fixed:
         t0, incr = _grads_time(f.times[0]), _grads_incr(f.times)
@@ -1330,23 +1357,30 @@ def to_grads(f: Field, base: str, undef: float | None = None) -> list[str]:
 
 # ------------------------------------------------------- binário bruto ---
 
+def _write_slices(f: Field, path: str, undef: float):
+    """Grava (t, z, y, x) em float32 little-endian, uma grade por vez."""
+    with open(path, "wb") as fh:
+        for it in range(f.nt):
+            for iz in range(f.nz):
+                g = f.data[it, iz]
+                np.where(np.isfinite(g), g, undef).astype("<f4").tofile(fh)
+
+
 def to_bin(f: Field, base: str, undef: float | None = None) -> list[str]:
     undef = float(undef if undef is not None else f.attrs.get("_FillValue", 1e20) or 1e20)
-    data = np.where(np.isfinite(f.data), f.data, undef).astype("<f4")
-    if not f.has_z:
-        data = data[:, 0]
-    data.tofile(base + "_raw.bin")
+    _write_slices(f, base + "_raw.bin", undef)
+    shape = (f.nt,) + ((f.nz,) if f.has_z else ()) + (f.lat.size, f.lon.size)
     meta = {
         "variable": f.name, "long_name": f.long_name, "units": f.units,
         "dtype": "float32", "byte_order": "little_endian", "array_order": "C (último índice varia mais rápido)",
         "dims": ["time"] + (["level"] if f.has_z else []) + ["lat", "lon"],
-        "shape": list(data.shape), "undef": undef,
+        "shape": list(shape), "undef": undef,
         "lat": [round(float(x), 6) for x in f.lat], "lon": [round(float(x), 6) for x in f.lon],
         "time": [t.isoformat() for t in f.times] if f.times is not None else None,
         "levels": [float(x) for x in f.levels] if f.has_z else None,
         "level_units": f.level_units or None,
         "source": os.path.basename(f.path),
-        "leitura_python": f"np.fromfile('{os.path.basename(base)}_raw.bin', '<f4').reshape({tuple(data.shape)})",
+        "leitura_python": f"np.fromfile('{os.path.basename(base)}_raw.bin', '<f4').reshape({tuple(shape)})",
     }
     with open(base + "_raw.json", "w", encoding="utf-8") as fh:
         json.dump(meta, fh, ensure_ascii=False, indent=1)
@@ -1404,11 +1438,11 @@ def _write_geotiff(path: str, grid: np.ndarray, f: Field, it: int, iz: int, tran
 def _raster_slices(f: Field, fmt: str, undef: float):
     """Gera (it, iz, grade norte->sul com undef, transform, (lat, lon, dx, dy))."""
     _, from_origin = _rasterio()
-    data, lat, lon, dx, dy = _regular_grid(f, fmt)
+    get, lat, lon, dx, dy = _regular_grid(f, fmt)
     transform = from_origin(lon[0] - dx / 2, lat[-1] + dy / 2, dx, dy)
     for it in range(f.nt):
         for iz in range(f.nz):
-            grid = data[it, iz][::-1]  # norte em cima
+            grid = get(it, iz)[::-1]  # norte em cima
             yield it, iz, np.where(np.isfinite(grid), grid, undef).astype("f4"), transform, (lat, lon, dx, dy)
 
 
@@ -1435,14 +1469,14 @@ def to_cog(f: Field, base: str, undef: float | None = None) -> list[str]:
 
 
 def to_asc(f: Field, base: str, undef: float | None = None) -> list[str]:
-    data, lat, lon, dx, dy = _regular_grid(f, "asc")
+    get, lat, lon, dx, dy = _regular_grid(f, "asc")
     undef = float(undef if undef is not None else -9999.0)
     out = []
     for it in range(f.nt):
         for iz in range(f.nz):
             sfx = f"_{f.time_label(it)}" + (f"_{f.level_label(iz)}" if f.has_z else "")
             path = f"{base}{sfx}.asc"
-            grid = data[it, iz][::-1]
+            grid = get(it, iz)[::-1]
             grid = np.where(np.isfinite(grid), grid, undef)
             head = [f"ncols {lon.size}", f"nrows {lat.size}",
                     f"xllcorner {lon[0] - dx / 2:.6f}", f"yllcorner {lat[0] - dy / 2:.6f}"]
@@ -1531,27 +1565,35 @@ CSV_HEADER = True  # linhas '#' com a grade antes da linha de colunas (--csv-sem
 
 
 def to_csv(f: Field, base: str, undef: float | None = None) -> list[str]:
-    nt, nz, ny, nx = f.data.shape
-    t = (np.repeat(np.array([x.isoformat() for x in f.times]), nz * ny * nx)
-         if f.times is not None and not f.fixed else None)
-    cols = {}
-    if t is not None:
-        cols["time"] = t
-    if f.has_z:
-        cols[f"level_{f.level_units or 'z'}"] = np.tile(np.repeat(f.levels, ny * nx), nt)
-    cols["lat"] = np.tile(np.repeat(f.lat, nx), nt * nz).round(6)
-    cols["lon"] = np.tile(f.lon, nt * nz * ny).round(6)
-    cols[f.name] = f.data.ravel()
-    df = pd.DataFrame(cols)
+    """Tabela longa, gravada um tempo/nível por vez (o arquivo pode ser maior que a memória)."""
+    nt, nz, ny, nx = f.nt, f.nz, f.lat.size, f.lon.size
+    has_t = f.times is not None and not f.fixed
+    lat_col = np.repeat(f.lat, nx).round(6)
+    lon_col = np.tile(f.lon, ny).round(6)
+    columns = (["time"] if has_t else []) + ([f"level_{f.level_units or 'z'}"] if f.has_z else []) \
+        + ["lat", "lon", f.name]
     path = base + ".csv"
     with open(path, "w", encoding="utf-8", newline="") as fh:
         if CSV_HEADER:
             L = _grid_header(f, undef, "recorte em CSV")
-            L += [f"# linhas de dados: {len(df)} (uma por tempo{'/nível' if f.has_z else ''}/ponto de grade)",
-                  "# colunas: " + ", ".join(df.columns),
+            L += [f"# linhas de dados: {nt * nz * ny * nx} (uma por tempo{'/nível' if f.has_z else ''}/ponto de grade)",
+                  "# colunas: " + ", ".join(columns),
                   "# leitura: pandas.read_csv(arquivo, comment='#')"]
             fh.write("\n".join(L) + "\n")
-        df.to_csv(fh, index=False, na_rep="" if undef is None else f"{undef:g}", float_format="%.6g")
+        first = True
+        for it in range(nt):
+            for iz in range(nz):
+                cols = {}
+                if has_t:
+                    cols["time"] = np.repeat(f.times[it].isoformat(), ny * nx)
+                if f.has_z:
+                    cols[columns[1 if has_t else 0]] = np.repeat(f.levels[iz], ny * nx)
+                cols["lat"], cols["lon"] = lat_col, lon_col
+                cols[f.name] = np.asarray(f.data[it, iz]).ravel()
+                pd.DataFrame(cols, columns=columns).to_csv(
+                    fh, index=False, header=first, na_rep="" if undef is None else f"{undef:g}",
+                    float_format="%.6g")
+                first = False
     return [path]
 
 
@@ -1561,7 +1603,10 @@ def to_geojson(f: Field, base: str, undef: float | None = None) -> list[str]:
         raise ConvertError(f"geojson: {ny*nx:,} pontos é demais para GeoJSON; use tif ou csv")
     labels = [f.time_label(it) + (f"_{f.level_label(iz)}" if f.has_z else "")
               for it in range(f.nt) for iz in range(f.nz)]
-    flat = f.data.reshape(-1, ny, nx)
+    if f.nt * f.nz * ny * nx * 4 > 2 * 2**30:
+        raise ConvertError(f"geojson: {f.nt * f.nz} tempos/níveis x {ny*nx:,} pontos é demais para "
+                           "GeoJSON; reduza o período ou os níveis, ou use csv")
+    flat = np.stack([f.data[it, iz] for it in range(f.nt) for iz in range(f.nz)])
     feats = []
     for j in range(ny):
         for i in range(nx):
@@ -2127,9 +2172,15 @@ def _style(f: Field):
 
 
 def _vrange(f: Field, iz: int, div: bool, zero: bool):
-    """Faixa de cores de um nível, igual para todos os tempos (percentis 2-98)."""
-    v = f.data[:, iz]
-    v = v[np.isfinite(v)]
+    """Faixa de cores de um nível, igual para todos os tempos (percentis 2-98). Lê um tempo
+    por vez e, em recortes grandes, usa uma amostra regular de até ~4 milhões de valores."""
+    n2d = f.lat.size * f.lon.size
+    step = max(1, (f.nt * n2d) // 4_000_000)
+    parts = []
+    for it in range(f.nt):
+        g = np.asarray(f.data[it, iz]).ravel()[(it * n2d) % step::step]
+        parts.append(g[np.isfinite(g)])
+    v = np.concatenate(parts) if parts else np.array([], "f4")
     if not v.size:
         return 0.0, 1.0
     lo, hi = (float(x) for x in np.percentile(v, [2, 98]))
@@ -2141,6 +2192,19 @@ def _vrange(f: Field, iz: int, div: bool, zero: bool):
     if hi <= lo:
         hi = lo + (abs(lo) * 0.01 or 1.0)
     return lo, hi
+
+
+def _level_range(f: Field, iz: int, div: bool, zero: bool):
+    """Faixa de cores do nível; no recorte em fluxo (por blocos de tempo), a faixa do
+    primeiro bloco vale para os seguintes, para as imagens ficarem comparáveis."""
+    shared = getattr(f, "color_ranges", None)
+    key = (f.name, float(f.levels[iz]) if f.has_z else None)
+    if shared is not None and key in shared:
+        return shared[key]
+    r = _vrange(f, iz, div, zero)
+    if shared is not None:
+        shared[key] = r
+    return r
 
 
 def _edges(c: np.ndarray) -> np.ndarray:
@@ -2192,7 +2256,7 @@ def to_png(f: Field, base: str, undef: float | None = None) -> list[str]:
     units = f" [{f.units}]" if f.units else ""
     out = []
     for iz in range(f.nz):
-        vmin, vmax = _vrange(f, iz, div, zero)
+        vmin, vmax = _level_range(f, iz, div, zero)
         for it in range(f.nt):
             when, lev, model, run = _title_parts(f, it, iz)
             fig, ax = plt.subplots(figsize=(w_in, h_in), dpi=120)
@@ -2230,13 +2294,13 @@ def to_pnggeo(f: Field, base: str, undef: float | None = None) -> list[str]:
     """PNG georreferenciado (RGBA, um pixel por ponto de grade, ausente transparente)
     + world file .pgw + .prj, um por tempo e nível, e uma legenda por nível."""
     matplotlib, plt = _mpl()
-    data, lat, lon, dx, dy = _regular_grid(f, "pnggeo")
+    get, lat, lon, dx, dy = _regular_grid(f, "pnggeo")
     cmap_name, div, zero = _style(f)
     cmap = matplotlib.colormaps[cmap_name]
     units = f" [{f.units}]" if f.units else ""
     out = []
     for iz in range(f.nz):
-        vmin, vmax = _vrange(f, iz, div, zero)
+        vmin, vmax = _level_range(f, iz, div, zero)
         norm = matplotlib.colors.Normalize(vmin, vmax, clip=True)
         lev_sfx = f"_{f.level_label(iz)}" if f.has_z else ""
         # legenda (escala de cores) do nível
@@ -2252,7 +2316,7 @@ def to_pnggeo(f: Field, base: str, undef: float | None = None) -> list[str]:
         plt.close(fig)
         out.append(leg)
         for it in range(f.nt):
-            grid = data[it, iz][::-1]  # norte em cima
+            grid = get(it, iz)[::-1]  # norte em cima
             rgba = (cmap(norm(np.nan_to_num(grid))) * 255).astype("uint8")
             rgba[..., 3] = np.where(np.isfinite(grid), 255, 0)
             path = base + _slice_suffix(f, it, iz) + "_geo.png"
@@ -2273,16 +2337,20 @@ WRITERS = {"grads": to_grads, "bin": to_bin, "tif": to_tif, "cog": to_cog, "asc"
 
 
 def convert(nc_path: str, formats, out_dir: str | None = None, var: str | None = None,
-            undef: float | None = None) -> list[str]:
-    """Converte um NetCDF para os formatos pedidos. Devolve os arquivos gerados."""
+            undef: float | None = None, base_name: str | None = None,
+            color_ranges: dict | None = None) -> list[str]:
+    """Converte um NetCDF para os formatos pedidos. Devolve os arquivos gerados.
+    base_name troca o nome-base dos arquivos; color_ranges (dict) fixa a escala de cores
+    dos PNG entre chamadas (usado no recorte em fluxo)."""
     formats = [x.lower() for x in formats]
     bad = [x for x in formats if x not in FORMATS]
     if bad:
         raise ConvertError(f"formato(s) desconhecido(s): {', '.join(bad)}. Opções: {', '.join(FORMATS)}")
     out_dir = out_dir or os.path.dirname(os.path.abspath(nc_path))
     os.makedirs(out_dir, exist_ok=True)
-    base = os.path.join(out_dir, os.path.splitext(os.path.basename(nc_path))[0])
+    base = os.path.join(out_dir, base_name or os.path.splitext(os.path.basename(nc_path))[0])
     f = Field(nc_path, var)
+    f.color_ranges = color_ranges
     out = []
     try:
         for fmt in formats:
@@ -2436,6 +2504,133 @@ def print_info(meta: VarMeta, fe: FileEntry):
         print(f"  níveis ({z}, {u}):", " ".join(f"{x:g}" for x in meta.coords[z]))
 
 
+# bytes em disco por byte do recorte descomprimido (float32), por formato; estimativa
+# conservadora, para avisar antes de baixar quando o resultado não cabe no disco
+_DISK_FACTOR = {"grads": 1.0, "bin": 1.0, "tif": 0.8, "cog": 1.0, "asc": 2.5, "txt": 2.5,
+                "csv": 12.0, "geojson": 6.0, "xml": 0.0, "wms": 1.0, "png": 0.05, "pnggeo": 0.3}
+
+
+def estimate_disk(remote: int, raw: int, formats, streaming: bool = False) -> int:
+    """Espaço em disco do resultado: o NetCDF (mesmo intermediário) ocupa uns o mesmo que
+    o lido do servidor (em fluxo, só uns dois blocos de cada vez); os demais formatos, uma
+    fração do tamanho descomprimido."""
+    nc = remote * 1.1
+    if streaming and raw:
+        nc = min(nc, nc * 2 * STREAM_BLOCK_BYTES / raw)
+    return int(nc + sum(_DISK_FACTOR.get(x, 1.0) * raw for x in formats if x != "nc"))
+
+
+def _disk_free(path: str) -> int | None:
+    import shutil
+    p = os.path.abspath(path or ".")
+    while p and not os.path.exists(p):
+        parent = os.path.dirname(p)
+        if parent == p:
+            break
+        p = parent
+    try:
+        return shutil.disk_usage(p).free
+    except OSError:
+        return None
+
+
+def _all_missing(path: str, name: str) -> bool:
+    """True se a variável só tem valores ausentes; lê uma fatia do primeiro eixo por vez e
+    para na primeira com algum valor (não carrega o recorte inteiro na memória)."""
+    import netCDF4
+    with HDF_LOCK, netCDF4.Dataset(path) as chk:
+        v = chk[name]
+        n = v.shape[0] if v.ndim else 1
+        for i in range(n):
+            vv = v[i] if v.ndim else v[...]
+            if not (np.ma.isMaskedArray(vv) and vv.mask.all()):
+                return False
+    return True
+
+
+# formatos gerados uma imagem por tempo/nível: podem ser convertidos enquanto o resto baixa
+STREAM_FORMATS = {"tif", "cog", "png", "pnggeo", "asc", "xml"}
+STREAM_MIN_BYTES = 256 * 2**20     # recortes menores que isso são baixados e convertidos de uma vez
+STREAM_BLOCK_BYTES = 512 * 2**20   # tamanho (descomprimido) de cada bloco de tempos
+
+
+def _time_blocks(parts, nt_block: int):
+    """Divide parts (lista de [meta, sel, lon]) em blocos de até nt_block tempos,
+    mantendo a ordem; um bloco pode juntar o fim de um arquivo e o começo do seguinte."""
+    flat = []
+    for k, (m, sel, _) in enumerate(parts):
+        tpos = m.dims.index(m.axes["T"])
+        flat += [(k, i) for i in sel[tpos]]
+    for b in range(0, len(flat), nt_block):
+        block, cur = [], None
+        for k, i in flat[b:b + nt_block]:
+            if cur is None or cur[0] != k:
+                cur = (k, [])
+                block.append(cur)
+            cur[1].append(i)
+        out = []
+        for k, idx in block:
+            m, sel, lon = parts[k]
+            tpos = m.dims.index(m.axes["T"])
+            s2 = list(sel)
+            s2[tpos] = np.asarray(idx)
+            out.append((m, s2, lon))
+        yield out
+
+
+def _stream_convert(parts, meta0, formats, out_dir, tmpdir, name, a, source, run, log,
+                    raw: int, nt_total: int):
+    """Recorte em fluxo: baixa um bloco de tempos para um NetCDF temporário e, enquanto o
+    bloco seguinte é baixado, converte o anterior (tif/cog/png...) numa outra thread e o
+    apaga. A memória e o disco temporário ficam limitados a uns dois blocos."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    per_time = max(1, raw // max(1, nt_total))
+    nt_block = int(max(1, min(nt_total, STREAM_BLOCK_BYTES // per_time)))
+    blocks = list(_time_blocks([list(p) for p in parts], nt_block))
+    log(f"  em fluxo: {len(blocks)} bloco(s) de até {nt_block} tempo(s); cada bloco é convertido "
+        "enquanto o seguinte é baixado")
+    ranges, made = {}, []
+    quiet = a.quiet or getattr(a, "parallel", False)
+    prev_h5 = _H5["lock"]
+    _H5["lock"] = True  # leitura (h5py/xarray) e gravação (netCDF4) em threads diferentes
+
+    def conv(path):
+        try:
+            with warnings.catch_warnings(record=True) as ws:
+                warnings.simplefilter("always")
+                res = convert(path, formats, out_dir, undef=a.undef, base_name=name,
+                              color_ranges=ranges)
+            for w in {str(w.message) for w in ws}:
+                log(f"  aviso: {w}")
+            return res
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+    try:
+        with ThreadPoolExecutor(1) as ex:
+            pending = None
+            for k, block in enumerate(blocks, 1):
+                path = os.path.join(tmpdir, f"bloco{k:04d}.nc")
+                write_subset(block, path, concurrency=a.concurrency, mem_budget=a.mem_budget,
+                             complevel=1, quiet=quiet,
+                             note=f"(fonte {source.name}, rodada {run}, bloco {k})")
+                if pending is not None:
+                    made += pending.result()  # no máximo um bloco esperando conversão
+                log(f"  bloco {k}/{len(blocks)} baixado; convertendo")
+                pending = ex.submit(conv, path)
+            if pending is not None:
+                made += pending.result()
+    except ConvertError as e:
+        raise SubsetError(f"conversão: {e}")
+    finally:
+        _H5["lock"] = prev_h5
+    return list(dict.fromkeys(made))
+
+
 def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     files = pick_files(source, run, spec, a.table, q.start, q.end)
     var = files[0].variable
@@ -2476,12 +2671,27 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     shape = dict(zip(meta0.dims, map(len, sel0)))
     if "T" in meta0.axes:
         shape[meta0.axes["T"]] = sum(len(s[m.dims.index(m.axes["T"])]) for m, s, _ in parts)
-    log(f"  recorte {shape}: {total/1e6:,.0f} MB a ler do servidor")
+    raw = int(np.prod(list(shape.values()))) * meta0.dtype.itemsize  # recorte descomprimido
+    log(f"  recorte {shape}: {total/1e6:,.0f} MB a ler do servidor "
+        f"({raw/1e6:,.0f} MB descomprimido)")
+    formats_req = list(dict.fromkeys(x.lower() for x in (a.format or ["nc"])))
+    nt_req = shape.get(meta0.axes.get("T"), 1) if "T" in meta0.axes else 1
+    streaming = ("nc" not in formats_req and set(formats_req) <= STREAM_FORMATS and nt_req > 1
+                 and raw > STREAM_MIN_BYTES and not getattr(a, "no_stream", False))
+    disk_need = estimate_disk(total, raw, formats_req, streaming)
     if a.dry_run:
+        log(f"  espaço em disco estimado para {', '.join(formats_req)}: {disk_need/1e9:,.1f} GB")
         return None
     if a.max_gb and total > a.max_gb * 1e9:
-        raise SubsetError(f"precisaria ler {total/1e9:.1f} GB (limite {a.max_gb} GB). "
+        raise SubsetError(f"precisaria ler {total/1e9:.1f} GB do servidor (limite {a.max_gb} GB, "
+                          "medido no que é lido, comprimido). "
                           "Reduza --start/--end, use --step/--levels ou aumente --max-gb.")
+    check_dir = os.path.dirname(os.path.abspath(out_dir_or_file)) if single_file else out_dir_or_file
+    free = _disk_free(check_dir)
+    if free is not None and disk_need > free:
+        raise SubsetError(f"o resultado precisa de uns {disk_need/1e9:,.1f} GB em disco "
+                          f"({', '.join(formats_req)}), mas há só {free/1e9:,.1f} GB livres em "
+                          f"{os.path.abspath(check_dir)}. Reduza o pedido ou use outra pasta com -o.")
     if single_file:
         stem = os.path.splitext(out_dir_or_file)[0]  # -o tas_sp.tif -> base tas_sp
         out_dir = os.path.dirname(os.path.abspath(out_dir_or_file))
@@ -2507,18 +2717,27 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     tmpdir = None if keep_nc else tempfile.mkdtemp(prefix="sismom_", dir=out_dir)
     out = os.path.join(out_dir if keep_nc else tmpdir, name + ".nc")
     t = time.time()
+    nt_total = shape.get(meta0.axes.get("T"), 1) if "T" in meta0.axes else 1
+    if streaming:
+        try:
+            made = _stream_convert(parts, meta0, extra, out_dir, tmpdir, name, a, source, run,
+                                   log, raw, nt_total)
+        finally:
+            import shutil
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        log(f"  {len(made)} arquivo(s) em {out_dir} ({time.time()-t:.0f} s)")
+        for r in made:
+            print(r)
+        return made
     try:
         write_subset([tuple(p) for p in parts], out, concurrency=a.concurrency,
                      mem_budget=a.mem_budget,
                      complevel=a.complevel, quiet=a.quiet or getattr(a, "parallel", False),
                      note=f"(fonte {source.name}, rodada {run})")
         try:  # aviso útil: ponto/área só com valores ausentes (ex.: ponto em terra no oceano)
-            import netCDF4
-            with HDF_LOCK, netCDF4.Dataset(out) as chk:
-                vv = chk[meta0.name][:]
-                if np.ma.isMaskedArray(vv) and vv.mask.all():
-                    log("  aviso: todos os valores do recorte são ausentes "
-                        "(ex.: ponto em terra numa variável de oceano); tente um ponto próximo")
+            if _all_missing(out, meta0.name):
+                log("  aviso: todos os valores do recorte são ausentes "
+                    "(ex.: ponto em terra numa variável de oceano); tente um ponto próximo")
         except Exception:  # noqa: BLE001
             pass
         if keep_nc:
@@ -2727,6 +2946,9 @@ def main(argv=None):
     p.add_argument("--mem-gb", type=float,
                    help="memória para os lotes de blocos, em GB (padrão: 40%% da memória livre, "
                         "ou $SISMOM_MEM_GB)")
+    p.add_argument("--no-stream", action="store_true",
+                   help="baixa o recorte inteiro antes de converter (por padrão, tif/cog/png/pnggeo/asc/xml "
+                        "de recortes grandes são gerados por blocos de tempo enquanto o resto baixa)")
     p.add_argument("--hardware", action="store_true",
                    help="mostra o paralelismo escolhido para esta máquina e sai")
     p.add_argument("--no-cache", action="store_true",

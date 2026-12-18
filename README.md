@@ -30,14 +30,14 @@ Isso instala as dependências e cria os comandos `sismom-subset` (recorte) e `si
 pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
 ```
 
-A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.12), e é a forma recomendada para distribuir:
+A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.13), e é a forma recomendada para distribuir:
 
 ```bash
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 pip install --upgrade "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"   # atualizar
 ```
 
-Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.12`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.12-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
+Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.13`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.13-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
 
 Depois de instalar:
 
@@ -117,7 +117,8 @@ sismom-subset -s mom-regional --var thetao --point -38.4 -13.1 --level-range 0 1
 | `-l/--long-names` | em `--list-vars`, mostra o nome longo e a unidade |
 | `--list-levels` | lista os níveis verticais de todos os arquivos da rodada |
 | `--short-names` | modo interativo sem nomes longos |
-| `--max-gb` | limite de leitura por variável (padrão 3 GB; 0 = sem limite) |
+| `--max-gb` | limite de leitura do servidor por variável (padrão 3 GB, comprimido; 0 = sem limite) |
+| `--no-stream` | baixa tudo antes de converter (por padrão, tif/cog/png/pnggeo/asc/xml de recortes grandes são gerados por blocos de tempo enquanto o resto baixa) |
 
 As coordenadas são detectadas pelos atributos CF, então funcionam tanto `lat`/`lon` quanto `yh`/`xh`/`xq` e `lev`/`z_l`. O script preserva os atributos, o `_FillValue` e o `time_bnds`. Quando um período está dividido em vários arquivos, ele junta todos no eixo do tempo.
 
@@ -126,6 +127,8 @@ As coordenadas são detectadas pelos atributos CF, então funcionam tanto `lat`/
 O volume lido depende do número de tempos e níveis pedidos, não do tamanho da área. Isso acontece porque cada bloco do arquivo guarda um passo de tempo (e um nível) do domínio inteiro. No Eta, cada passo ocupa uns 4 MB. Para pedidos grandes, use `--dry-run` antes.
 
 Várias variáveis no mesmo comando são processadas em paralelo. O paralelismo é ajustado à máquina: variáveis em paralelo pela metade dos núcleos (até 8) e pela memória livre, conexões a 4 por núcleo e lotes de blocos que cabem em 40% da memória livre. Há sempre um teto de 32 conexões ao servidor do CPTEC. Para ver os valores escolhidos, use `sismom-subset --hardware`. Para fixá-los, use `-j`, `--concurrency` e `--mem-gb`, ou as variáveis `SISMOM_JOBS`, `SISMOM_CONCURRENCY`, `SISMOM_MEM_GB` e `SISMOM_MAX_CONNECTIONS` (o teto). Os blocos são baixados em lotes, e o lote seguinte é baixado enquanto o anterior é descomprimido. Trechos que falham por queda de conexão são pedidos de novo.
+
+Recortes maiores que a memória funcionam: o NetCDF é gravado à medida que os blocos chegam, as conversões leem um tempo e nível por vez, e as imagens (`tif`, `cog`, `png`, `pnggeo`, `asc`, `xml`) de recortes grandes são geradas por blocos de tempo enquanto o resto baixa. Antes de baixar, o script confere se o resultado cabe no disco.
 
 Listagens, metadados e a posição dos blocos ficam em cache em `~/.cache/sismom_subset` (ou `$SISMOM_CACHE`), validados pelo `ETag` de cada arquivo. Com o cache, repetir um recorte de 4 variáveis do Eta caiu de 61 s para 8,5 s, e o `--list-vars -l` caiu de 9,5 s para 0,6 s. Um recorte 3D do MOM caiu de 481 s (8 min), quase todo lendo o índice de blocos, para 7 s.
 

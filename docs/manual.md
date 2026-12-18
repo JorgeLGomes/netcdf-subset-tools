@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.12"
+date: "Dezembro de 2026 · versão 1.13"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.12"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.13"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.12-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.13-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -1154,11 +1154,12 @@ Se `filename_regex` tiver o grupo `period` (por exemplo `20261215-20261231`) e u
 | `-f`, `--format` | formatos de saída: `nc` (padrão), `grads`, `bin`, `tif`, `cog`, `asc`, `txt`, `csv`, `geojson`, `xml`, `wms`, `png`, `pnggeo` |
 | `--undef` | valor de dado ausente nos formatos convertidos |
 | `--csv-sem-cabecalho` | CSV só com a linha de colunas, sem as linhas `#` da grade |
-| `--max-gb` | volume máximo lido do servidor por variável (padrão 3; `0` = sem limite) |
+| `--max-gb` | volume máximo **lido do servidor** (comprimido) por variável (padrão 3; `0` = sem limite). O tamanho descomprimido aparece na linha `recorte`, e o espaço em disco do resultado é conferido antes de baixar |
 | `-j`, `--jobs` | quantas variáveis processar em paralelo (padrão automático: metade dos núcleos, até 8, limitado pela memória livre; ou `SISMOM_JOBS`) |
 | `--concurrency` | requisições HTTP simultâneas, somando todas as variáveis (padrão automático: 4 por núcleo, de 8 até o teto de 32; ou `SISMOM_CONCURRENCY`) |
 | `--mem-gb` | memória para os lotes de blocos, em GB (padrão: 40% da memória livre, até 16 GB; ou `SISMOM_MEM_GB`) |
 | `--hardware` | mostra o paralelismo escolhido para a máquina e sai |
+| `--no-stream` | baixa o recorte inteiro antes de converter, em vez de converter por blocos de tempo enquanto baixa |
 | `--no-cache` | não usa nem grava o cache local |
 | `--refresh-cache` | ignora o cache desta vez e o regrava com o que vier do servidor |
 | `--clear-cache` | apaga o cache local e sai |
@@ -1223,6 +1224,25 @@ export SISMOM_MAX_CONNECTIONS=16                             # teto mais baixo p
 ```
 
 Na prática, o tempo de um recorte depende mais da conexão com o servidor do que do processador. Num notebook com 22 núcleos (Core Ultra 7 155H, 32 GB), em 18/12/2026, os três pedidos de teste levaram, com o cache vazio, de 3 a 15 s tanto com os valores fixos antigos (4 variáveis, 16 conexões) quanto com o ajuste automático. A variação entre repetições, que vem da rede, foi maior que a diferença entre os dois. O ajuste faz diferença nas pontas: em máquinas pequenas, ele evita abrir conexões e lotes demais para a memória disponível, e em servidores com muitos núcleos e uma rede boa, ele usa mais conexões, sempre até o teto.
+## Recortes grandes: memória, disco e conversão em fluxo
+
+Desde a versão 1.13, o tamanho do recorte não limita mais a memória. O Eta `ta` com o domínio inteiro, 121 tempos e 22 níveis, por exemplo, lê 10,8 GB do servidor e tem uns 20 GB descomprimidos, mais que a memória livre da maioria das máquinas. A memória usada depende do ajuste ao hardware (os lotes de blocos), e não do tamanho do pedido:
+
+- **Gravação:** os blocos são gravados no NetCDF à medida que chegam, lote a lote.
+- **Conversão:** os formatos leem uma grade (um tempo e um nível) por vez. GrADS, binário, CSV e TXT são gravados aos pedaços, e a escala de cores dos PNG é calculada com uma amostra dos valores.
+- **Conversão em fluxo:** quando os formatos pedidos são todos de uma imagem por tempo e nível (`tif`, `cog`, `png`, `pnggeo`, `asc`, `xml`), sem `nc`, e o recorte passa de 256 MB descomprimidos, o script trabalha por blocos de tempo de uns 512 MB. Ele baixa um bloco, converte esse bloco numa outra thread enquanto baixa o seguinte e apaga o NetCDF temporário do bloco. A primeira imagem sai em segundos, e o disco temporário fica limitado a uns dois blocos. Nesse modo, a escala de cores de cada nível dos PNG é calculada no primeiro bloco e vale para os seguintes, então todas as imagens continuam comparáveis. Para baixar tudo antes de converter, use `--no-stream`.
+- **Antes de baixar:** a linha `recorte` mostra o volume a ler do servidor (o que o `--max-gb` limita) e o tamanho descomprimido. O script estima o espaço em disco do resultado (NetCDF, imagens, CSV...) e para antes de começar se ele não couber na pasta de saída. O `--dry-run` mostra essa estimativa.
+
+```text
+$ sismom-subset -s eta -v ta -f cog png --max-gb 12 -o eta_ta/
+  recorte {'time': 121, 'lev': 22, 'lat': 1061, 'lon': 1806}: 10,776 MB a ler do servidor (20,403 MB descomprimido)
+  em fluxo: 41 bloco(s) de até 3 tempo(s); cada bloco é convertido enquanto o seguinte é baixado
+  bloco 1/41 baixado; convertendo
+  ...
+```
+
+Num teste com 5 tempos e 22 níveis do `ta` do Eta (843 MB descomprimidos), o pico de memória caiu de 1,6 para 1,2 GB no recorte, e de 2,5 para 1,4 GB na conversão para GrADS, COG e PNG. Os arquivos gerados são idênticos aos da versão anterior. O tempo de recortes com PNG é dominado pelo desenho dos mapas, cerca de 1 s por imagem.
+
 ## Cache local de metadados
 
 Na primeira vez que um arquivo é usado, o script guarda em disco a listagem da rodada, os metadados da variável (coordenadas, tempos, atributos e variáveis auxiliares), a posição dos blocos já consultados e os nomes longos de `--list-vars -l`. Nas vezes seguintes, isso vem do cache.
@@ -1254,7 +1274,7 @@ Recomendações:
 2. Limite o período com `--start`/`--end` e use `--step` quando não precisar de todos os horários.
 3. Em variáveis 3D, escolha os níveis com `--levels`.
 4. Para baixar várias regiões do mesmo período, vale mais baixar uma vez o domínio maior e recortar localmente, porque o custo de leitura é o mesmo.
-5. O limite padrão de 3 GB evita downloads acidentais muito grandes. Ajuste com `--max-gb`.
+5. O limite padrão de 3 GB (lidos do servidor) evita downloads acidentais muito grandes. Ajuste com `--max-gb`. Recortes maiores que a memória funcionam (veja [Recortes grandes](#recortes-grandes-memória-disco-e-conversão-em-fluxo)), mas confira o espaço em disco com `--dry-run`.
 6. Peça várias variáveis num só comando (`--var tas pr uas vas`), em vez de uma chamada por variável, para que elas sejam baixadas em paralelo.
 7. Em scripts e no cron, mantenha o cache ligado. Para forçar a releitura de uma rodada que ainda estava sendo publicada, use `--refresh-cache`.
 
