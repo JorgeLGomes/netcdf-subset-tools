@@ -93,7 +93,7 @@ code span.wa { color: #8f5902; font-weight: bold; font-style: italic; }
 <h1 class="title">sismom-subset — Manual de uso</h1>
 <p class="subtitle">Recorte por área, período e nível dos NetCDF do
 SisMOM (CPTEC/INPE)</p>
-<p class="date">Dezembro de 2026 · versão 1.11.1</p>
+<p class="date">Dezembro de 2026 · versão 1.12</p>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -194,7 +194,8 @@ variável</a></li>
 <li><a href="#desempenho-e-boas-práticas" id="toc-desempenho-e-boas-práticas"><span class="toc-section-number">14</span> Desempenho e boas práticas</a>
 <ul>
 <li><a href="#leituras-em-paralelo" id="toc-leituras-em-paralelo"><span class="toc-section-number">14.1</span> Leituras em paralelo</a></li>
-<li><a href="#cache-local-de-metadados" id="toc-cache-local-de-metadados"><span class="toc-section-number">14.2</span> Cache local de metadados</a></li>
+<li><a href="#ajuste-automático-ao-hardware" id="toc-ajuste-automático-ao-hardware"><span class="toc-section-number">14.2</span> Ajuste automático ao
+hardware</a></li>
 <li><a href="#antes-e-depois" id="toc-antes-e-depois"><span class="toc-section-number">14.3</span> Antes e depois</a></li>
 </ul></li>
 <li><a href="#solução-de-problemas" id="toc-solução-de-problemas"><span class="toc-section-number">15</span> Solução de problemas</a></li>
@@ -226,8 +227,9 @@ com as coordenadas, os atributos CF, o <code>_FillValue</code> e o
 sai convertido para GrADS, binário, GeoTIFF, Cloud Optimized GeoTIFF,
 ASCII, CSV, GeoJSON, metadados ISO 19139, um pacote pronto para WMS
 (MapServer e GeoServer) ou mapas PNG.</p>
-<p>Várias variáveis são baixadas em paralelo, e os metadados de cada
-arquivo ficam num cache local. Por isso, a segunda chamada sobre os
+<p>Várias variáveis são baixadas em paralelo, com o paralelismo ajustado
+automaticamente à máquina (núcleos e memória livre), e os metadados de
+cada arquivo ficam num cache local. Por isso, a segunda chamada sobre os
 mesmos arquivos é bem mais rápida (veja <a href="#desempenho-e-boas-práticas">Desempenho</a>).</p>
 <p>As fontes ficam cadastradas no arquivo
 <strong><code>sources.yaml</code></strong>, que vem com o pacote. Para
@@ -285,9 +287,9 @@ NetCDF que já existem). Direto do GitHub:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># a versão estável mais recente (tag stable, recomendada)</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable&quot;</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># uma versão específica (tag do GitHub)</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.11.1&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.12&quot;</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># o .whl anexado à release no GitHub</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.11.1-py3-none-any.whl[all]&quot;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.12-py3-none-any.whl[all]&quot;</span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># a partir de um clone do repositório (-e para editar o código)</span></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> <span class="st">&quot;.[all]&quot;</span></span></code></pre></div>
 <p>Depois de instalar, os comandos ficam disponíveis em qualquer
@@ -1709,13 +1711,25 @@ grade</td>
 <code>0</code> = sem limite)</td>
 </tr>
 <tr>
-<td><code>--concurrency</code></td>
-<td>requisições HTTP simultâneas (padrão 16; divididas entre as
-variáveis em paralelo)</td>
+<td><code>-j</code>, <code>--jobs</code></td>
+<td>quantas variáveis processar em paralelo (padrão automático: metade
+dos núcleos, até 8, limitado pela memória livre; ou
+<code>SISMOM_JOBS</code>)</td>
 </tr>
 <tr>
-<td><code>-j</code>, <code>--jobs</code></td>
-<td>quantas variáveis processar em paralelo (padrão 4)</td>
+<td><code>--concurrency</code></td>
+<td>requisições HTTP simultâneas, somando todas as variáveis (padrão
+automático: 4 por núcleo, de 8 até o teto de 32; ou
+<code>SISMOM_CONCURRENCY</code>)</td>
+</tr>
+<tr>
+<td><code>--mem-gb</code></td>
+<td>memória para os lotes de blocos, em GB (padrão: 40% da memória
+livre, até 16 GB; ou <code>SISMOM_MEM_GB</code>)</td>
+</tr>
+<tr>
+<td><code>--hardware</code></td>
+<td>mostra o paralelismo escolhido para a máquina e sai</td>
 </tr>
 <tr>
 <td><code>--no-cache</code></td>
@@ -1797,19 +1811,92 @@ GB.</li>
 <h2 data-number="14.1" id="leituras-em-paralelo"><span class="header-section-number">14.1</span> Leituras em paralelo</h2>
 <ul>
 <li><strong>Variáveis:</strong> com várias variáveis no mesmo comando,
-até <code>-j</code> (padrão 4) são processadas ao mesmo tempo. Enquanto
-uma baixa blocos, outra lê metadados, descomprime ou converte. As
-<code>--concurrency</code> conexões são divididas entre elas para não
-sobrecarregar o servidor.</li>
+até <code>-j</code> delas são processadas ao mesmo tempo. Enquanto uma
+baixa blocos, outra lê metadados, descomprime ou converte. As
+<code>--concurrency</code> conexões são divididas entre elas.</li>
 <li><strong>Blocos:</strong> cada variável baixa os blocos em lotes de
-64 requisições HTTP Range simultâneas. O lote seguinte já é baixado
-enquanto o atual é descomprimido (em várias threads) e gravado.</li>
+até 64 requisições HTTP Range. O lote seguinte já é baixado enquanto o
+atual é descomprimido (em várias threads) e gravado. O tamanho do lote é
+escolhido para caber na memória reservada.</li>
 <li><strong>Falhas de rede:</strong> o servidor às vezes derruba
 conexões (<code>Server disconnected</code>). Os trechos que falham são
 pedidos de novo até 4 vezes, com espera crescente, sem recomeçar o
 recorte.</li>
 </ul>
-<h2 data-number="14.2" id="cache-local-de-metadados"><span class="header-section-number">14.2</span> Cache local de metadados</h2>
+<h2 data-number="14.2" id="ajuste-automático-ao-hardware"><span class="header-section-number">14.2</span> Ajuste automático ao
+hardware</h2>
+<p>Desde a versão 1.12, o paralelismo é calculado a cada execução a
+partir da máquina onde o script roda. Os limites de afinidade de CPU e
+de contêiner (cgroups do Docker e do Kubernetes) são respeitados:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>O quê</th>
+<th>Padrão automático</th>
+<th>Para fixar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Variáveis em paralelo</td>
+<td>metade dos núcleos, no máximo 8, com pelo menos 256 MB de lote para
+cada uma, e nunca mais que o número de variáveis pedidas</td>
+<td><code>-j N</code> ou <code>SISMOM_JOBS</code></td>
+</tr>
+<tr>
+<td>Conexões ao servidor (soma de todas as variáveis)</td>
+<td>4 por núcleo, no mínimo 8, até o teto</td>
+<td><code>--concurrency N</code> ou <code>SISMOM_CONCURRENCY</code></td>
+</tr>
+<tr>
+<td>Teto de conexões ao servidor</td>
+<td>32, sempre respeitado, inclusive quando <code>--concurrency</code>
+pede mais</td>
+<td><code>SISMOM_MAX_CONNECTIONS</code></td>
+</tr>
+<tr>
+<td>Memória para os lotes de blocos</td>
+<td>40% da memória livre, entre 256 MB e 16 GB</td>
+<td><code>--mem-gb X</code> ou <code>SISMOM_MEM_GB</code></td>
+</tr>
+<tr>
+<td>Threads de descompressão</td>
+<td>uma por núcleo, de 2 a 16</td>
+<td>(automático)</td>
+</tr>
+</tbody>
+</table>
+<p>O teto de conexões protege o servidor do CPTEC: ele limita o próprio
+cliente HTTP, então nenhuma combinação de opções abre mais conexões
+simultâneas do que ele permite. Os argumentos da linha de comando têm
+prioridade sobre as variáveis de ambiente, e estas sobre o cálculo
+automático.</p>
+<p>Para ver o que foi escolhido, sem baixar nada:</p>
+<pre class="text"><code>$ sismom-subset --hardware
+esta máquina: 22 núcleos, 12.1 GB livres
+  -&gt; 8 variável(is) em paralelo, 32 conexões (teto 32), 16 threads de descompressão, 4.9 GB para os lotes
+  lotes por variável: até 622 MB, 4 conexões cada</code></pre>
+<p>Sem <code>-q</code>, cada recorte também mostra essa linha no início.
+Exemplos de ajuste:</p>
+<div class="sourceCode" id="cb89"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb89-1"><a href="#cb89-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas pr uas vas <span class="at">-j</span> 2 ...           <span class="co"># menos variáveis ao mesmo tempo</span></span>
+<span id="cb89-2"><a href="#cb89-2" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas <span class="at">--mem-gb</span> 1 ...                <span class="co"># máquina com pouca memória livre</span></span>
+<span id="cb89-3"><a href="#cb89-3" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_CONCURRENCY</span><span class="op">=</span>8                                  <span class="co"># rede lenta ou compartilhada</span></span>
+<span id="cb89-4"><a href="#cb89-4" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_MAX_CONNECTIONS</span><span class="op">=</span>16                             <span class="co"># teto mais baixo para toda a equipe</span></span></code></pre></div>
+<p>Na prática, o tempo de um recorte depende mais da conexão com o
+servidor do que do processador. Num notebook com 22 núcleos (Core Ultra
+7 155H, 32 GB), em 18/12/2026, os três pedidos de teste levaram, com o
+cache vazio, de 3 a 15 s tanto com os valores fixos antigos (4
+variáveis, 16 conexões) quanto com o ajuste automático. A variação entre
+repetições, que vem da rede, foi maior que a diferença entre os dois. O
+ajuste faz diferença nas pontas: em máquinas pequenas, ele evita abrir
+conexões e lotes demais para a memória disponível, e em servidores com
+muitos núcleos e uma rede boa, ele usa mais conexões, sempre até o teto.
+## Cache local de metadados</p>
 <p>Na primeira vez que um arquivo é usado, o script guarda em disco a
 listagem da rodada, os metadados da variável (coordenadas, tempos,
 atributos e variáveis auxiliares), a posição dos blocos já consultados e
@@ -1956,7 +2043,8 @@ contrário); tente um ponto próximo</td>
 <tr>
 <td><code>falha ao ler N bloco(s)</code></td>
 <td>o servidor derrubou as conexões mesmo depois de 4 tentativas; rode
-de novo ou reduza <code>--concurrency</code></td>
+de novo ou reduza <code>--concurrency</code> (ou
+<code>SISMOM_CONCURRENCY</code>)</td>
 </tr>
 <tr>
 <td>metadados ou lista de arquivos desatualizados</td>
@@ -2012,9 +2100,9 @@ conversão.</li>
 <h1 data-number="17" id="anexo-api-http"><span class="header-section-number">17</span> Anexo: API HTTP</h1>
 <p>O mesmo recorte também está disponível como API web (FastAPI) no
 pacote <code>eta-subset-api</code>. Para rodar:</p>
-<div class="sourceCode" id="cb88"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb88-1"><a href="#cb88-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
+<div class="sourceCode" id="cb90"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb90-1"><a href="#cb90-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
 <p>Exemplo de chamada:</p>
-<div class="sourceCode" id="cb89"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb89-1"><a href="#cb89-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
+<div class="sourceCode" id="cb91"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb91-1"><a href="#cb91-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
 <p>A documentação interativa fica em
 <code>http://localhost:8000/docs</code>. Hoje a API atende só à fonte
 <code>eta</code>.</p>

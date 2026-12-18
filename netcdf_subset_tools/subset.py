@@ -170,14 +170,196 @@ def h5_lock():
 _FS = None
 
 
+# ---------------------------------------------------------------- ajuste ao hardware
+# O paralelismo padrão é calculado pela máquina (núcleos de CPU e memória livre) e sempre
+# respeita um teto de conexões simultâneas ao servidor do CPTEC, para não sobrecarregá-lo.
+# Tudo pode ser fixado pela linha de comando (-j, --concurrency, --mem-gb) ou por variáveis
+# de ambiente (SISMOM_JOBS, SISMOM_CONCURRENCY, SISMOM_MEM_GB, SISMOM_MAX_CONNECTIONS).
+
+MAX_CONNECTIONS_DEFAULT = 32   # teto de conexões simultâneas ao servidor, somando todas as variáveis
+MAX_JOBS = 8                   # variáveis em paralelo, no máximo
+MEM_FRACTION = 0.4             # fração da memória livre usada pelos lotes de blocos
+
+
+def _env_num(name: str, kind=int):
+    v = os.environ.get(name, "").strip()
+    if not v:
+        return None
+    try:
+        x = kind(v)
+    except ValueError:
+        warnings.warn(f"{name}={v!r} ignorado (não é um número)")
+        return None
+    return x if x > 0 else None
+
+
+def max_connections() -> int:
+    return _env_num("SISMOM_MAX_CONNECTIONS") or MAX_CONNECTIONS_DEFAULT
+
+
+def cpu_count() -> int:
+    """Núcleos que este processo pode usar (afinidade e limite de contêiner incluídos)."""
+    if hasattr(os, "process_cpu_count"):          # Python 3.13+
+        n = os.process_cpu_count()
+    elif hasattr(os, "sched_getaffinity"):
+        n = len(os.sched_getaffinity(0))
+    else:
+        n = os.cpu_count()
+    n = n or 1
+    try:  # cgroup v2 (Docker, Kubernetes): "cota período" ou "max período"
+        with open("/sys/fs/cgroup/cpu.max") as fh:
+            quota, period = fh.read().split()[:2]
+        if quota != "max":
+            n = min(n, max(1, -(-int(quota) // int(period))))
+    except (OSError, ValueError):
+        pass
+    return n
+
+
+def available_memory() -> int | None:
+    """Memória livre em bytes (considera o limite do contêiner), ou None se não souber."""
+    mem = None
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            class MEMSTAT(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            st = MEMSTAT()
+            st.dwLength = ctypes.sizeof(MEMSTAT)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                mem = int(st.ullAvailPhys)
+        except Exception:  # noqa: BLE001
+            mem = None
+    else:
+        try:
+            with open("/proc/meminfo") as fh:
+                for line in fh:
+                    if line.startswith("MemAvailable:"):
+                        mem = int(line.split()[1]) * 1024
+                        break
+        except OSError:
+            pass
+        if mem is None:
+            try:
+                mem = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_AVPHYS_PAGES")
+            except (ValueError, OSError, AttributeError):
+                mem = None
+        try:  # limite do contêiner (cgroup v2)
+            with open("/sys/fs/cgroup/memory.max") as fh:
+                lim = fh.read().strip()
+            if lim != "max":
+                with open("/sys/fs/cgroup/memory.current") as fh:
+                    free = int(lim) - int(fh.read().strip())
+                mem = free if mem is None else min(mem, free)
+        except (OSError, ValueError):
+            pass
+    return mem if mem and mem > 0 else None
+
+
+@dataclass
+class Tuning:
+    cpus: int
+    mem_free: int | None      # bytes livres detectados
+    jobs: int                 # variáveis em paralelo
+    concurrency: int          # requisições simultâneas ao servidor, somando todas as variáveis
+    decoders: int             # threads de descompressão
+    mem_budget: int           # bytes para os lotes de blocos (todas as variáveis)
+    max_conn: int             # teto de conexões ao servidor
+    origin: dict = field(default_factory=dict)  # "auto" ou de onde veio cada valor
+
+    def per_job_concurrency(self) -> int:
+        return max(2, self.concurrency // max(1, self.jobs))
+
+    def per_job_budget(self) -> int:
+        return max(64 * 2**20, self.mem_budget // max(1, self.jobs))
+
+    def describe(self) -> str:
+        mem = f"{self.mem_free / 2**30:.1f} GB livres" if self.mem_free else "memória livre desconhecida"
+        o = lambda k: "" if self.origin.get(k, "auto") == "auto" else f" ({self.origin[k]})"
+        return (f"hardware: {self.cpus} núcleos, {mem} -> {self.jobs} variável(is) em paralelo{o('jobs')}, "
+                f"{self.concurrency} conexões{o('concurrency')} (teto {self.max_conn}), "
+                f"{self.decoders} threads de descompressão, "
+                f"{self.mem_budget / 2**30:.1f} GB para os lotes{o('mem')}")
+
+
+def auto_tuning(n_vars: int = 1, jobs: int | None = None, concurrency: int | None = None,
+                mem_gb: float | None = None) -> Tuning:
+    """Paralelismo adequado à máquina. Valores dados (argumentos ou variáveis de ambiente)
+    têm prioridade sobre os calculados; o teto de conexões vale sempre."""
+    cpus = cpu_count()
+    free = available_memory()
+    origin = {}
+    cap = max_connections()
+
+    if mem_gb is None and _env_num("SISMOM_MEM_GB", float):
+        mem_gb, origin["mem"] = _env_num("SISMOM_MEM_GB", float), "SISMOM_MEM_GB"
+    elif mem_gb is not None:
+        origin["mem"] = "--mem-gb"
+    if mem_gb:
+        budget = int(mem_gb * 2**30)
+    elif free:
+        budget = int(min(max(free * MEM_FRACTION, 256 * 2**20), 16 * 2**30))
+    else:
+        budget = 1 * 2**30
+
+    # variáveis em paralelo: metade dos núcleos (cada uma usa rede, descompressão e disco),
+    # no máximo MAX_JOBS, e pelo menos 256 MB de lote para cada uma
+    auto_jobs = max(1, min(MAX_JOBS, cpus // 2, budget // (256 * 2**20)))
+    if jobs is None and _env_num("SISMOM_JOBS"):
+        jobs, origin["jobs"] = _env_num("SISMOM_JOBS"), "SISMOM_JOBS"
+    elif jobs is not None:
+        origin["jobs"] = "-j"
+    jobs = max(1, min(jobs or auto_jobs, max(1, n_vars)))
+
+    # requisições: a rede espera mais do que processa, então 4 por núcleo, de 8 até o teto
+    auto_conc = max(8, 4 * cpus)
+    if concurrency is None and _env_num("SISMOM_CONCURRENCY"):
+        concurrency, origin["concurrency"] = _env_num("SISMOM_CONCURRENCY"), "SISMOM_CONCURRENCY"
+    elif concurrency is not None:
+        origin["concurrency"] = "--concurrency"
+    concurrency = max(1, min(concurrency or auto_conc, cap))
+
+    decoders = max(2, min(cpus, 16))
+    return Tuning(cpus, free, jobs, concurrency, decoders, budget, cap, origin)
+
+
+TUNING: Tuning | None = None   # definido em main(); bibliotecas usam auto_tuning() sob demanda
+
+
+def tuning() -> Tuning:
+    global TUNING
+    if TUNING is None:
+        TUNING = auto_tuning()
+    return TUNING
+
+
+def batch_for(meta, concurrency: int, budget: int) -> int:
+    """Blocos por lote: o que cabe no orçamento de memória (o lote descomprimido mais o
+    seguinte, que já está sendo baixado), entre 2 e 64. concurrency fica na assinatura para
+    ajustes futuros; com o teto de 32 conexões, 64 blocos já mantêm a rede ocupada."""
+    chunk = int(np.prod(meta.chunks)) * meta.dtype.itemsize
+    return max(2, min(64, int(budget // (2 * max(chunk, 1)))))
+
+
 def filesystem(timeout: int = 300):
-    """HTTPFileSystem; trust_env=True respeita HTTP(S)_PROXY do ambiente."""
+    """HTTPFileSystem; trust_env=True respeita HTTP(S)_PROXY do ambiente. O conector limita
+    as conexões simultâneas ao servidor (teto SISMOM_MAX_CONNECTIONS, padrão 32)."""
     global _FS
     if _FS is None:
         import aiohttp
 
+        limit = max_connections()
+
+        async def get_client(**kw):
+            return aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=limit), **kw)
+
         _FS = fsspec.filesystem(
-            "https",
+            "https", get_client=get_client,
             client_kwargs={"trust_env": True, "timeout": aiohttp.ClientTimeout(total=timeout)},
         )
     return _FS
@@ -709,9 +891,13 @@ class Progress:
             print(file=sys.stderr)
 
 
-def write_subset(parts, out_path, *, concurrency=16, batch=64, complevel=4, quiet=False,
-                 note=""):
-    """parts: lista de (VarMeta, seleção, novos_lon). Concatena no eixo do tempo."""
+def write_subset(parts, out_path, *, concurrency=None, batch=None, mem_budget=None, complevel=4,
+                 quiet=False, note=""):
+    """parts: lista de (VarMeta, seleção, novos_lon). Concatena no eixo do tempo.
+    concurrency, batch e mem_budget (bytes) vêm do ajuste ao hardware quando não são dados."""
+    tn = tuning()
+    concurrency = concurrency or tn.concurrency
+    mem_budget = mem_budget or tn.mem_budget
     import netCDF4
 
     meta0, sel0, new_lon = parts[0]
@@ -774,7 +960,8 @@ def write_subset(parts, out_path, *, concurrency=16, batch=64, complevel=4, quie
         for meta, sel, _ in parts:
             offs = [toff if i == tpos else 0 for i in range(len(sel))]
             if meta.fast_path:
-                _copy_fast(meta, sel, offs, var, concurrency, batch, prog)
+                _copy_fast(meta, sel, offs, var, concurrency,
+                           batch or batch_for(meta, concurrency, mem_budget), prog)
             else:
                 _copy_h5py(meta, sel, offs, var, prog)
             if tpos is not None:
@@ -814,7 +1001,7 @@ def _decoder():
     global _DECODER
     if _DECODER is None:
         from concurrent.futures import ThreadPoolExecutor
-        _DECODER = ThreadPoolExecutor(max(2, min(8, (os.cpu_count() or 2))))
+        _DECODER = ThreadPoolExecutor(tuning().decoders)
     return _DECODER
 
 
@@ -2322,6 +2509,7 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     t = time.time()
     try:
         write_subset([tuple(p) for p in parts], out, concurrency=a.concurrency,
+                     mem_budget=a.mem_budget,
                      complevel=a.complevel, quiet=a.quiet or getattr(a, "parallel", False),
                      note=f"(fonte {source.name}, rodada {run})")
         try:  # aviso útil: ponto/área só com valores ausentes (ex.: ponto em terra no oceano)
@@ -2530,10 +2718,17 @@ def main(argv=None):
                    help="CSV só com a linha de colunas (sem as linhas '#' da grade)")
     p.add_argument("--max-gb", type=float, default=3.0,
                    help="aborta se precisar ler mais que isso do servidor (0 = sem limite)")
-    p.add_argument("--concurrency", type=int, default=16, help="requisições simultâneas")
-    p.add_argument("-j", "--jobs", type=int, default=4,
-                   help="variáveis processadas em paralelo (padrão 4; as --concurrency "
-                        "requisições são divididas entre elas)")
+    p.add_argument("--concurrency", type=int,
+                   help="requisições simultâneas ao servidor, somando todas as variáveis "
+                        "(padrão: 4 por núcleo, de 8 até o teto de conexões, 32, ou $SISMOM_CONCURRENCY)")
+    p.add_argument("-j", "--jobs", type=int,
+                   help="variáveis processadas em paralelo (padrão: metade dos núcleos, até 8, "
+                        "limitado pela memória livre, ou $SISMOM_JOBS)")
+    p.add_argument("--mem-gb", type=float,
+                   help="memória para os lotes de blocos, em GB (padrão: 40%% da memória livre, "
+                        "ou $SISMOM_MEM_GB)")
+    p.add_argument("--hardware", action="store_true",
+                   help="mostra o paralelismo escolhido para esta máquina e sai")
     p.add_argument("--no-cache", action="store_true",
                    help="não usa nem grava o cache local de listagens e metadados")
     p.add_argument("--refresh-cache", action="store_true",
@@ -2564,6 +2759,12 @@ def main(argv=None):
         print(f"cache apagado: {CACHE_DIR} ({n} arquivo(s))")
         return 0
     log = (lambda *x: None) if a.quiet else (lambda *x: print(*x, file=sys.stderr))
+    if a.hardware:
+        tn = auto_tuning(len(a.var) if a.var else MAX_JOBS, a.jobs, a.concurrency, a.mem_gb)
+        print(tn.describe().replace(" -> ", "\n  -> ").replace("hardware: ", "esta máquina: "))
+        print(f"  lotes por variável: até {tn.per_job_budget() / 2**20:.0f} MB, "
+              f"{tn.per_job_concurrency()} conexões cada")
+        return 0
     sources = load_sources(a.sources)
 
     if a.list_sources:
@@ -2618,8 +2819,16 @@ def main(argv=None):
     if not single_file and not (a.info or a.dry_run):
         os.makedirs(a.output, exist_ok=True)
     log(f"fonte {src.name}, rodada {run}")
+    global TUNING
+    TUNING = auto_tuning(1 if a.info else len(a.var), a.jobs, a.concurrency, a.mem_gb)
+    if a.concurrency and a.concurrency > TUNING.max_conn:
+        log(f"aviso: --concurrency {a.concurrency} limitado ao teto de {TUNING.max_conn} conexões "
+            "(SISMOM_MAX_CONNECTIONS)")
+    if not (a.info or a.dry_run):
+        log(TUNING.describe())
     errors = 0
-    jobs = max(1, min(a.jobs, len(a.var)))
+    jobs = TUNING.jobs
+    a.concurrency, a.mem_budget = TUNING.concurrency, TUNING.mem_budget
     if jobs == 1 or a.info:
         for spec in a.var:
             try:
@@ -2636,7 +2845,7 @@ def main(argv=None):
     from concurrent.futures import ThreadPoolExecutor
     a.parallel = True
     _H5["lock"] = True
-    a.concurrency = max(4, -(-a.concurrency // jobs))
+    a.concurrency, a.mem_budget = TUNING.per_job_concurrency(), TUNING.per_job_budget()
     src.files(run)  # listagem uma vez só, antes das threads
     with ThreadPoolExecutor(jobs) as ex:
         futs = {spec: ex.submit(run_one, src, run, spec, a, q, log, a.output, single_file)

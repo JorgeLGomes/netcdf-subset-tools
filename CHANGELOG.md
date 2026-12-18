@@ -3,6 +3,13 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.12 (18/12/2026)
+
+- Paralelismo ajustado automaticamente ao hardware: variáveis em paralelo (metade dos núcleos, até 8, limitado pela memória livre), conexões ao servidor (4 por núcleo, de 8 até 32), threads de descompressão (uma por núcleo, até 16) e tamanho dos lotes de blocos (cabem em 40% da memória livre). Respeita a afinidade de CPU e os limites de contêiner (cgroups).
+- Teto de conexões simultâneas ao servidor do CPTEC, aplicado no próprio cliente HTTP (padrão 32, `SISMOM_MAX_CONNECTIONS`).
+- Novas opções `--mem-gb` e `--hardware`. `-j` e `--concurrency` passam a ter padrão automático. Variáveis de ambiente `SISMOM_JOBS`, `SISMOM_CONCURRENCY` e `SISMOM_MEM_GB`.
+- Manual com a seção "Ajuste automático ao hardware".
+
 ## v1.11.1 (18/12/2026)
 
 - O `--help` mostra os exemplos com o nome do comando em uso: `sismom-subset`/`sismom-convert` quando instalado via pip, `python sismom_subset.py` na pasta do repositório e `python -m netcdf_subset_tools` como módulo. Na v1.11, os exemplos do help instalado ainda diziam `python sismom_subset.py`, que falha fora da pasta do repositório.

@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.11.1"
+date: "Dezembro de 2026 · versão 1.12"
 lang: pt-BR
 ---
 
@@ -19,7 +19,7 @@ Você escolhe:
 
 O script não baixa o arquivo inteiro, que pode ter de 3 a 13 GB. Ele lê só os blocos necessários via HTTP Range e grava um NetCDF4 pequeno, com as coordenadas, os atributos CF, o `_FillValue` e o `time_bnds` do original. Com `-f`, o recorte já sai convertido para GrADS, binário, GeoTIFF, Cloud Optimized GeoTIFF, ASCII, CSV, GeoJSON, metadados ISO 19139, um pacote pronto para WMS (MapServer e GeoServer) ou mapas PNG.
 
-Várias variáveis são baixadas em paralelo, e os metadados de cada arquivo ficam num cache local. Por isso, a segunda chamada sobre os mesmos arquivos é bem mais rápida (veja [Desempenho](#desempenho-e-boas-práticas)).
+Várias variáveis são baixadas em paralelo, com o paralelismo ajustado automaticamente à máquina (núcleos e memória livre), e os metadados de cada arquivo ficam num cache local. Por isso, a segunda chamada sobre os mesmos arquivos é bem mais rápida (veja [Desempenho](#desempenho-e-boas-práticas)).
 
 As fontes ficam cadastradas no arquivo **`sources.yaml`**, que vem com o pacote. Para incluir um modelo novo, não é preciso mexer no código.
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.11.1"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.12"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.11.1-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.12-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -1155,8 +1155,10 @@ Se `filename_regex` tiver o grupo `period` (por exemplo `20261215-20261231`) e u
 | `--undef` | valor de dado ausente nos formatos convertidos |
 | `--csv-sem-cabecalho` | CSV só com a linha de colunas, sem as linhas `#` da grade |
 | `--max-gb` | volume máximo lido do servidor por variável (padrão 3; `0` = sem limite) |
-| `--concurrency` | requisições HTTP simultâneas (padrão 16; divididas entre as variáveis em paralelo) |
-| `-j`, `--jobs` | quantas variáveis processar em paralelo (padrão 4) |
+| `-j`, `--jobs` | quantas variáveis processar em paralelo (padrão automático: metade dos núcleos, até 8, limitado pela memória livre; ou `SISMOM_JOBS`) |
+| `--concurrency` | requisições HTTP simultâneas, somando todas as variáveis (padrão automático: 4 por núcleo, de 8 até o teto de 32; ou `SISMOM_CONCURRENCY`) |
+| `--mem-gb` | memória para os lotes de blocos, em GB (padrão: 40% da memória livre, até 16 GB; ou `SISMOM_MEM_GB`) |
+| `--hardware` | mostra o paralelismo escolhido para a máquina e sai |
 | `--no-cache` | não usa nem grava o cache local |
 | `--refresh-cache` | ignora o cache desta vez e o regrava com o que vier do servidor |
 | `--clear-cache` | apaga o cache local e sai |
@@ -1184,10 +1186,43 @@ Nos arquivos do SisMOM, cada bloco comprimido (*chunk*) guarda **um passo de tem
 
 ## Leituras em paralelo
 
-- **Variáveis:** com várias variáveis no mesmo comando, até `-j` (padrão 4) são processadas ao mesmo tempo. Enquanto uma baixa blocos, outra lê metadados, descomprime ou converte. As `--concurrency` conexões são divididas entre elas para não sobrecarregar o servidor.
-- **Blocos:** cada variável baixa os blocos em lotes de 64 requisições HTTP Range simultâneas. O lote seguinte já é baixado enquanto o atual é descomprimido (em várias threads) e gravado.
+- **Variáveis:** com várias variáveis no mesmo comando, até `-j` delas são processadas ao mesmo tempo. Enquanto uma baixa blocos, outra lê metadados, descomprime ou converte. As `--concurrency` conexões são divididas entre elas.
+- **Blocos:** cada variável baixa os blocos em lotes de até 64 requisições HTTP Range. O lote seguinte já é baixado enquanto o atual é descomprimido (em várias threads) e gravado. O tamanho do lote é escolhido para caber na memória reservada.
 - **Falhas de rede:** o servidor às vezes derruba conexões (`Server disconnected`). Os trechos que falham são pedidos de novo até 4 vezes, com espera crescente, sem recomeçar o recorte.
 
+## Ajuste automático ao hardware
+
+Desde a versão 1.12, o paralelismo é calculado a cada execução a partir da máquina onde o script roda. Os limites de afinidade de CPU e de contêiner (cgroups do Docker e do Kubernetes) são respeitados:
+
+| O quê | Padrão automático | Para fixar |
+|---|---|---|
+| Variáveis em paralelo | metade dos núcleos, no máximo 8, com pelo menos 256 MB de lote para cada uma, e nunca mais que o número de variáveis pedidas | `-j N` ou `SISMOM_JOBS` |
+| Conexões ao servidor (soma de todas as variáveis) | 4 por núcleo, no mínimo 8, até o teto | `--concurrency N` ou `SISMOM_CONCURRENCY` |
+| Teto de conexões ao servidor | 32, sempre respeitado, inclusive quando `--concurrency` pede mais | `SISMOM_MAX_CONNECTIONS` |
+| Memória para os lotes de blocos | 40% da memória livre, entre 256 MB e 16 GB | `--mem-gb X` ou `SISMOM_MEM_GB` |
+| Threads de descompressão | uma por núcleo, de 2 a 16 | (automático) |
+
+O teto de conexões protege o servidor do CPTEC: ele limita o próprio cliente HTTP, então nenhuma combinação de opções abre mais conexões simultâneas do que ele permite. Os argumentos da linha de comando têm prioridade sobre as variáveis de ambiente, e estas sobre o cálculo automático.
+
+Para ver o que foi escolhido, sem baixar nada:
+
+```text
+$ sismom-subset --hardware
+esta máquina: 22 núcleos, 12.1 GB livres
+  -> 8 variável(is) em paralelo, 32 conexões (teto 32), 16 threads de descompressão, 4.9 GB para os lotes
+  lotes por variável: até 622 MB, 4 conexões cada
+```
+
+Sem `-q`, cada recorte também mostra essa linha no início. Exemplos de ajuste:
+
+```bash
+sismom-subset -s eta --var tas pr uas vas -j 2 ...           # menos variáveis ao mesmo tempo
+sismom-subset -s eta --var tas --mem-gb 1 ...                # máquina com pouca memória livre
+export SISMOM_CONCURRENCY=8                                  # rede lenta ou compartilhada
+export SISMOM_MAX_CONNECTIONS=16                             # teto mais baixo para toda a equipe
+```
+
+Na prática, o tempo de um recorte depende mais da conexão com o servidor do que do processador. Num notebook com 22 núcleos (Core Ultra 7 155H, 32 GB), em 18/12/2026, os três pedidos de teste levaram, com o cache vazio, de 3 a 15 s tanto com os valores fixos antigos (4 variáveis, 16 conexões) quanto com o ajuste automático. A variação entre repetições, que vem da rede, foi maior que a diferença entre os dois. O ajuste faz diferença nas pontas: em máquinas pequenas, ele evita abrir conexões e lotes demais para a memória disponível, e em servidores com muitos núcleos e uma rede boa, ele usa mais conexões, sempre até o teto.
 ## Cache local de metadados
 
 Na primeira vez que um arquivo é usado, o script guarda em disco a listagem da rodada, os metadados da variável (coordenadas, tempos, atributos e variáveis auxiliares), a posição dos blocos já consultados e os nomes longos de `--list-vars -l`. Nas vezes seguintes, isso vem do cache.
@@ -1234,7 +1269,7 @@ Recomendações:
 | `nível X não existe; disponíveis: ...` | use um dos níveis listados ou `--level-range` |
 | `precisaria ler N GB (limite 3 GB)` | reduza o período ou os níveis, ou aumente `--max-gb` |
 | `aviso: todos os valores do recorte são ausentes` | a área ou o ponto caiu só em terra numa variável de oceano (ou o contrário); tente um ponto próximo |
-| `falha ao ler N bloco(s)` | o servidor derrubou as conexões mesmo depois de 4 tentativas; rode de novo ou reduza `--concurrency` |
+| `falha ao ler N bloco(s)` | o servidor derrubou as conexões mesmo depois de 4 tentativas; rode de novo ou reduza `--concurrency` (ou `SISMOM_CONCURRENCY`) |
 | metadados ou lista de arquivos desatualizados | use `--refresh-cache` (ou `--clear-cache`) |
 | `não é NetCDF4/HDF5` | o arquivo está em outro formato (NetCDF3, GRIB, GrADS); o script só lê NetCDF4 |
 | `não encontrado: https://...` ou erro de conexão | verifique o acesso a `ftp.cptec.inpe.br` e as variáveis de proxy |
