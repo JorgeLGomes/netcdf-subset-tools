@@ -3,6 +3,12 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.17 (18/12/2026)
+
+- O arquivo de fontes do usuário (`--sources` ou `SISMOM_SOURCES`) se soma ao `sources.yaml` do pacote, em vez de substituí-lo: basta escrever as fontes novas, que herdam o servidor e o padrão de nomes do pacote. Fontes de mesmo nome mudam só nos campos escritos, `fonte: null` tira uma fonte do pacote e `substituir: true` no topo do arquivo volta ao comportamento anterior.
+- `PACKAGE_SOURCES` aponta para o `sources.yaml` do pacote.
+- Manual: como abrir o NetCDF no GrADS (`sdfopen`).
+
 ## v1.16.1 (18/12/2026)
 
 - Acumulado: o nome dos arquivos deixa de levar `_cada6h` (o passo entre janelas). Fica só `_acum24h`, e cada imagem já traz a data de validade do acumulado (o fim da janela).

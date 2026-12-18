@@ -30,14 +30,14 @@ Isso instala as dependências e cria os comandos `sismom-subset` (recorte) e `si
 pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
 ```
 
-A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.16.1), e é a forma recomendada para distribuir:
+A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.17), e é a forma recomendada para distribuir:
 
 ```bash
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 pip install --upgrade "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"   # atualizar
 ```
 
-Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.16.1`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.16.1-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
+Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.17`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.17-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
 
 Depois de instalar:
 
@@ -58,7 +58,7 @@ Sem instalar, rode da pasta do repositório: `pip install -r requirements.txt` e
 | `besm-ocean` | BESM global, oceano e gelo (MOM6) | Oday, SIday, Ofx |
 | `mom-regional` | MOM6 regional, Atlântico Sul tropical (1/28°) | Ohr, Oday, Ofx |
 
-Para cadastrar uma fonte nova, copie o `sources.yaml` (o do pacote fica em `netcdf_subset_tools/sources.yaml`), acrescente um bloco, ajuste `path` e indique o arquivo com `--sources meu_sources.yaml` ou com a variável de ambiente `SISMOM_SOURCES`. Também dá para mudar `base_url`, `runs_url`, `run_regex` e `filename_regex`. O `path` aceita `{run}`, `{yyyy}`, `{mm}`, `{dd}` e `{hh}`.
+Para cadastrar uma fonte nova, escreva um YAML só com ela (no mesmo servidor, basta `sources: {wrf: {path: "{run}/regional/wrf/"}}`) e indique o arquivo com `--sources minhas_fontes.yaml` ou com a variável de ambiente `SISMOM_SOURCES`. Ele se soma ao `sources.yaml` do pacote: fontes de mesmo nome mudam só nos campos escritos, `fonte: null` tira uma fonte e `substituir: true` faz o arquivo valer sozinho. Também dá para mudar `base_url`, `runs_url`, `run_regex` e `filename_regex`. O `path` aceita `{run}`, `{yyyy}`, `{mm}`, `{dd}` e `{hh}`.
 
 ## Uso
 

@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.16.1"
+date: "Dezembro de 2026 · versão 1.17"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.16.1"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.17"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.16.1-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.17-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -109,7 +109,7 @@ Para rodar sem instalar, use a pasta do repositório inteira (ou o zip da releas
 | `netcdf_subset_tools/` | o código (`subset.py`, `converter.py`), o cadastro das fontes (`sources.yaml`) e os contornos dos mapas (`contornos.json.gz`: costa, fronteiras e estados do Brasil, Natural Earth 1:50 m, domínio público; sem ele, os mapas saem sem contornos) |
 | `exemplos.sh` / `exemplos.bat` | opcional: roteiro com 21 exemplos de extração e conversão, para Linux/macOS e Windows (ver [Roteiro de exemplos](#roteiro-de-exemplos-de-extração-e-conversão)) |
 
-Para usar outro cadastro de fontes (por exemplo, uma cópia do `sources.yaml` com um modelo a mais), indique o caminho com `--sources caminho/sources.yaml` ou defina a variável de ambiente `SISMOM_SOURCES` com esse caminho. Isso vale também para o pacote instalado via pip.
+Para acrescentar fontes (por exemplo, um modelo a mais), escreva um YAML só com elas e indique o caminho com `--sources caminho/minhas_fontes.yaml` ou com a variável de ambiente `SISMOM_SOURCES`. Desde a versão 1.17, esse arquivo **se soma** ao `sources.yaml` do pacote (veja [Cadastrando fontes](#cadastrando-fontes-no-sources.yaml)). Isso vale também para o pacote instalado via pip.
 
 ::: nota
 **Proxy:** o script respeita as variáveis `HTTPS_PROXY`/`HTTP_PROXY` do ambiente. Na rede do INPE com proxy, basta defini-las antes de rodar.
@@ -1165,7 +1165,25 @@ write_subset([(meta, sel, new_lon)], "tas_sp.nc")
 
 # Cadastrando fontes no `sources.yaml`
 
-O `sources.yaml` que vem com o pacote fica em `netcdf_subset_tools/sources.yaml`. Para cadastrar uma fonte sem mexer na instalação, copie-o, edite a cópia e indique-a com `--sources minhas_fontes.yaml` ou com a variável de ambiente `SISMOM_SOURCES`. O caminho do arquivo do pacote aparece com `python -c "import netcdf_subset_tools as n; print(n.DEFAULT_SOURCES)"`.
+O `sources.yaml` que vem com o pacote fica em `netcdf_subset_tools/sources.yaml` (o caminho aparece com `python -c "import netcdf_subset_tools as n; print(n.PACKAGE_SOURCES)"`). Para cadastrar fontes sem mexer na instalação, escreva um arquivo seu e indique-o com `--sources minhas_fontes.yaml` ou com a variável de ambiente `SISMOM_SOURCES` (por exemplo, `export SISMOM_SOURCES=~/minhas_fontes.yaml` no `.bashrc`).
+
+Desde a versão 1.17, o arquivo do usuário **se soma** ao do pacote, e por isso só precisa ter o que muda:
+
+- **fonte nova:** é acrescentada às do pacote e herda os `defaults` dele (servidor do CPTEC e padrão de nomes do SisMOM), a não ser que o arquivo traga os seus. Numa fonte do mesmo servidor, basta o `path`;
+- **fonte com o nome de uma do pacote:** só os campos escritos mudam (ex.: `eta: {base_url: https://espelho.exemplo/sismom/}` troca só o servidor do Eta);
+- **`fonte: null`:** tira a fonte do pacote da lista;
+- **`substituir: true`** no topo do arquivo: ele vale sozinho, sem as fontes do pacote (como até a versão 1.16).
+
+Assim, as fontes que o pacote ganhar numa versão nova aparecem sozinhas, sem precisar atualizar a cópia.
+
+```yaml
+# ~/minhas_fontes.yaml: só o que muda em relação ao pacote
+sources:
+  wrf:                          # fonte nova no mesmo servidor
+    description: WRF regional
+    path: '{run}/regional/wrf/'
+  besm-ocean: null              # esconde uma fonte do pacote
+```
 
 O arquivo tem duas seções. Em `defaults` ficam os valores comuns a todas as fontes, e em `sources` fica cada fonte. Os campos de uma fonte substituem os de `defaults`.
 
@@ -1194,9 +1212,10 @@ sources:
 
 ## Exemplo: nova fonte no mesmo servidor
 
-Se o SisMOM publicar outro modelo em `{run}/regional/wrf/`, basta acrescentar:
+Se o SisMOM publicar outro modelo em `{run}/regional/wrf/`, basta um arquivo do usuário com:
 
 ```yaml
+sources:
   wrf:
     description: WRF regional (exemplo)
     path: '{run}/regional/wrf/'
@@ -1205,6 +1224,7 @@ Se o SisMOM publicar outro modelo em `{run}/regional/wrf/`, basta acrescentar:
 ## Exemplo: fonte em outro servidor, com outro padrão de nomes
 
 ```yaml
+sources:
   meu-modelo:
     description: Saídas do modelo X (pastas por ano/mês)
     base_url: https://servidor.exemplo/dados/
@@ -1224,7 +1244,7 @@ Se `filename_regex` tiver o grupo `period` (por exemplo `20261215-20261231`) e u
 
 | Opção | Descrição |
 |---|---|
-| `--sources ARQ` | arquivo YAML de fontes (padrão: a variável `SISMOM_SOURCES`, se definida, ou o `sources.yaml` do pacote) |
+| `--sources ARQ` | arquivo YAML de fontes do usuário, somado ao `sources.yaml` do pacote (padrão: a variável `SISMOM_SOURCES`, se definida) |
 | `-s`, `--source` | fonte cadastrada |
 | `-r`, `--run` | rodada: `AAAAMMDDHH`, `AAAAMMDD`, `AAAA-MM-DD` ou `latest` (padrão) |
 | `-v`, `--var` | uma ou mais variáveis, opcionalmente no formato `var:tabela` |

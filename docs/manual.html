@@ -93,7 +93,7 @@ code span.wa { color: #8f5902; font-weight: bold; font-style: italic; }
 <h1 class="title">sismom-subset — Manual de uso</h1>
 <p class="subtitle">Recorte por área, período e nível dos NetCDF do
 SisMOM (CPTEC/INPE)</p>
-<p class="date">Dezembro de 2026 · versão 1.16.1</p>
+<p class="date">Dezembro de 2026 · versão 1.17</p>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -291,9 +291,9 @@ NetCDF que já existem). Direto do GitHub:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># a versão estável mais recente (tag stable, recomendada)</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable&quot;</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># uma versão específica (tag do GitHub)</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.16.1&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.17&quot;</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># o .whl anexado à release no GitHub</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.16.1-py3-none-any.whl[all]&quot;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.17-py3-none-any.whl[all]&quot;</span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># a partir de um clone do repositório (-e para editar o código)</span></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> <span class="st">&quot;.[all]&quot;</span></span></code></pre></div>
 <p>Depois de instalar, os comandos ficam disponíveis em qualquer
@@ -360,11 +360,12 @@ exemplos</a>)</td>
 </tr>
 </tbody>
 </table>
-<p>Para usar outro cadastro de fontes (por exemplo, uma cópia do
-<code>sources.yaml</code> com um modelo a mais), indique o caminho com
-<code>--sources caminho/sources.yaml</code> ou defina a variável de
-ambiente <code>SISMOM_SOURCES</code> com esse caminho. Isso vale também
-para o pacote instalado via pip.</p>
+<p>Para acrescentar fontes (por exemplo, um modelo a mais), escreva um
+YAML só com elas e indique o caminho com
+<code>--sources caminho/minhas_fontes.yaml</code> ou com a variável de
+ambiente <code>SISMOM_SOURCES</code>. Desde a versão 1.17, esse arquivo
+<strong>se soma</strong> ao <code>sources.yaml</code> do pacote (veja <a href="#cadastrando-fontes-no-sources.yaml">Cadastrando fontes</a>). Isso
+vale também para o pacote instalado via pip.</p>
 <div class="nota">
 <p><strong>Proxy:</strong> o script respeita as variáveis
 <code>HTTPS_PROXY</code>/<code>HTTP_PROXY</code> do ambiente. Na rede do
@@ -1816,24 +1817,50 @@ funciona):</p>
 <h1 data-number="12" id="cadastrando-fontes-no-sources.yaml"><span class="header-section-number">12</span> Cadastrando fontes no
 <code>sources.yaml</code></h1>
 <p>O <code>sources.yaml</code> que vem com o pacote fica em
-<code>netcdf_subset_tools/sources.yaml</code>. Para cadastrar uma fonte
-sem mexer na instalação, copie-o, edite a cópia e indique-a com
-<code>--sources minhas_fontes.yaml</code> ou com a variável de ambiente
-<code>SISMOM_SOURCES</code>. O caminho do arquivo do pacote aparece com
-<code>python -c &quot;import netcdf_subset_tools as n; print(n.DEFAULT_SOURCES)&quot;</code>.</p>
+<code>netcdf_subset_tools/sources.yaml</code> (o caminho aparece com
+<code>python -c &quot;import netcdf_subset_tools as n; print(n.PACKAGE_SOURCES)&quot;</code>).
+Para cadastrar fontes sem mexer na instalação, escreva um arquivo seu e
+indique-o com <code>--sources minhas_fontes.yaml</code> ou com a
+variável de ambiente <code>SISMOM_SOURCES</code> (por exemplo,
+<code>export SISMOM_SOURCES=~/minhas_fontes.yaml</code> no
+<code>.bashrc</code>).</p>
+<p>Desde a versão 1.17, o arquivo do usuário <strong>se soma</strong> ao
+do pacote, e por isso só precisa ter o que muda:</p>
+<ul>
+<li><strong>fonte nova:</strong> é acrescentada às do pacote e herda os
+<code>defaults</code> dele (servidor do CPTEC e padrão de nomes do
+SisMOM), a não ser que o arquivo traga os seus. Numa fonte do mesmo
+servidor, basta o <code>path</code>;</li>
+<li><strong>fonte com o nome de uma do pacote:</strong> só os campos
+escritos mudam (ex.:
+<code>eta: {base_url: https://espelho.exemplo/sismom/}</code> troca só o
+servidor do Eta);</li>
+<li><strong><code>fonte: null</code>:</strong> tira a fonte do pacote da
+lista;</li>
+<li><strong><code>substituir: true</code></strong> no topo do arquivo:
+ele vale sozinho, sem as fontes do pacote (como até a versão 1.16).</li>
+</ul>
+<p>Assim, as fontes que o pacote ganhar numa versão nova aparecem
+sozinhas, sem precisar atualizar a cópia.</p>
+<div class="sourceCode" id="cb87"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb87-1"><a href="#cb87-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ~/minhas_fontes.yaml: só o que muda em relação ao pacote</span></span>
+<span id="cb87-2"><a href="#cb87-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb87-3"><a href="#cb87-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">wrf</span><span class="kw">:</span><span class="co">                          # fonte nova no mesmo servidor</span></span>
+<span id="cb87-4"><a href="#cb87-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> WRF regional</span></span>
+<span id="cb87-5"><a href="#cb87-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/wrf/&#39;</span></span>
+<span id="cb87-6"><a href="#cb87-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">besm-ocean</span><span class="kw">:</span><span class="at"> </span><span class="ch">null</span><span class="co">              # esconde uma fonte do pacote</span></span></code></pre></div>
 <p>O arquivo tem duas seções. Em <code>defaults</code> ficam os valores
 comuns a todas as fontes, e em <code>sources</code> fica cada fonte. Os
 campos de uma fonte substituem os de <code>defaults</code>.</p>
-<div class="sourceCode" id="cb87"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb87-1"><a href="#cb87-1" aria-hidden="true" tabindex="-1"></a><span class="fu">defaults</span><span class="kw">:</span></span>
-<span id="cb87-2"><a href="#cb87-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
-<span id="cb87-3"><a href="#cb87-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
-<span id="cb87-4"><a href="#cb87-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
-<span id="cb87-5"><a href="#cb87-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;.+)_(?P&lt;table&gt;[^_]+)_(?P&lt;source_id&gt;[^_]+)_...\.nc$&#39;</span></span>
-<span id="cb87-6"><a href="#cb87-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb87-7"><a href="#cb87-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
-<span id="cb87-8"><a href="#cb87-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">eta</span><span class="kw">:</span></span>
-<span id="cb87-9"><a href="#cb87-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Eta 4.4.1 regional, atmosfera, 10 km</span></span>
-<span id="cb87-10"><a href="#cb87-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/eta/&#39;</span></span></code></pre></div>
+<div class="sourceCode" id="cb88"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb88-1"><a href="#cb88-1" aria-hidden="true" tabindex="-1"></a><span class="fu">defaults</span><span class="kw">:</span></span>
+<span id="cb88-2"><a href="#cb88-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
+<span id="cb88-3"><a href="#cb88-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
+<span id="cb88-4"><a href="#cb88-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
+<span id="cb88-5"><a href="#cb88-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;.+)_(?P&lt;table&gt;[^_]+)_(?P&lt;source_id&gt;[^_]+)_...\.nc$&#39;</span></span>
+<span id="cb88-6"><a href="#cb88-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb88-7"><a href="#cb88-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb88-8"><a href="#cb88-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">eta</span><span class="kw">:</span></span>
+<span id="cb88-9"><a href="#cb88-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Eta 4.4.1 regional, atmosfera, 10 km</span></span>
+<span id="cb88-10"><a href="#cb88-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/eta/&#39;</span></span></code></pre></div>
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -1899,19 +1926,21 @@ interativo</td>
 <h2 data-number="12.1" id="exemplo-nova-fonte-no-mesmo-servidor"><span class="header-section-number">12.1</span> Exemplo: nova fonte no mesmo
 servidor</h2>
 <p>Se o SisMOM publicar outro modelo em
-<code>{run}/regional/wrf/</code>, basta acrescentar:</p>
-<div class="sourceCode" id="cb88"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb88-1"><a href="#cb88-1" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">wrf</span><span class="kw">:</span></span>
-<span id="cb88-2"><a href="#cb88-2" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> WRF regional (exemplo)</span></span>
-<span id="cb88-3"><a href="#cb88-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/wrf/&#39;</span></span></code></pre></div>
+<code>{run}/regional/wrf/</code>, basta um arquivo do usuário com:</p>
+<div class="sourceCode" id="cb89"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb89-1"><a href="#cb89-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb89-2"><a href="#cb89-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">wrf</span><span class="kw">:</span></span>
+<span id="cb89-3"><a href="#cb89-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> WRF regional (exemplo)</span></span>
+<span id="cb89-4"><a href="#cb89-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/wrf/&#39;</span></span></code></pre></div>
 <h2 data-number="12.2" id="exemplo-fonte-em-outro-servidor-com-outro-padrão-de-nomes"><span class="header-section-number">12.2</span> Exemplo: fonte em outro
 servidor, com outro padrão de nomes</h2>
-<div class="sourceCode" id="cb89"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb89-1"><a href="#cb89-1" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">meu-modelo</span><span class="kw">:</span></span>
-<span id="cb89-2"><a href="#cb89-2" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Saídas do modelo X (pastas por ano/mês)</span></span>
-<span id="cb89-3"><a href="#cb89-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/</span></span>
-<span id="cb89-4"><a href="#cb89-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/2026/12/</span></span>
-<span id="cb89-5"><a href="#cb89-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
-<span id="cb89-6"><a href="#cb89-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{yyyy}/{mm}/{run}/&#39;</span></span>
-<span id="cb89-7"><a href="#cb89-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;[a-z0-9]+)_(?P&lt;table&gt;[a-z0-9]+)\.nc$&#39;</span></span></code></pre></div>
+<div class="sourceCode" id="cb90"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb90-1"><a href="#cb90-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb90-2"><a href="#cb90-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">meu-modelo</span><span class="kw">:</span></span>
+<span id="cb90-3"><a href="#cb90-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Saídas do modelo X (pastas por ano/mês)</span></span>
+<span id="cb90-4"><a href="#cb90-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/</span></span>
+<span id="cb90-5"><a href="#cb90-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/2026/12/</span></span>
+<span id="cb90-6"><a href="#cb90-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
+<span id="cb90-7"><a href="#cb90-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{yyyy}/{mm}/{run}/&#39;</span></span>
+<span id="cb90-8"><a href="#cb90-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;[a-z0-9]+)_(?P&lt;table&gt;[a-z0-9]+)\.nc$&#39;</span></span></code></pre></div>
 <p>O servidor precisa publicar uma listagem de diretório em HTML (como a
 do Apache) e aceitar requisições HTTP Range. Os arquivos precisam ser
 NetCDF4/HDF5.</p>
@@ -1937,9 +1966,9 @@ NetCDF.</p>
 <tbody>
 <tr>
 <td><code>--sources ARQ</code></td>
-<td>arquivo YAML de fontes (padrão: a variável
-<code>SISMOM_SOURCES</code>, se definida, ou o <code>sources.yaml</code>
-do pacote)</td>
+<td>arquivo YAML de fontes do usuário, somado ao
+<code>sources.yaml</code> do pacote (padrão: a variável
+<code>SISMOM_SOURCES</code>, se definida)</td>
 </tr>
 <tr>
 <td><code>-s</code>, <code>--source</code></td>
@@ -2194,10 +2223,10 @@ esta máquina: 22 núcleos, 12.1 GB livres
   lotes por variável: até 622 MB, 4 conexões cada</code></pre>
 <p>Sem <code>-q</code>, cada recorte também mostra essa linha no início.
 Exemplos de ajuste:</p>
-<div class="sourceCode" id="cb91"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb91-1"><a href="#cb91-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas pr uas vas <span class="at">-j</span> 2 ...           <span class="co"># menos variáveis ao mesmo tempo</span></span>
-<span id="cb91-2"><a href="#cb91-2" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas <span class="at">--mem-gb</span> 1 ...                <span class="co"># máquina com pouca memória livre</span></span>
-<span id="cb91-3"><a href="#cb91-3" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_CONCURRENCY</span><span class="op">=</span>8                                  <span class="co"># rede lenta ou compartilhada</span></span>
-<span id="cb91-4"><a href="#cb91-4" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_MAX_CONNECTIONS</span><span class="op">=</span>16                             <span class="co"># teto mais baixo para toda a equipe</span></span></code></pre></div>
+<div class="sourceCode" id="cb92"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb92-1"><a href="#cb92-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas pr uas vas <span class="at">-j</span> 2 ...           <span class="co"># menos variáveis ao mesmo tempo</span></span>
+<span id="cb92-2"><a href="#cb92-2" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas <span class="at">--mem-gb</span> 1 ...                <span class="co"># máquina com pouca memória livre</span></span>
+<span id="cb92-3"><a href="#cb92-3" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_CONCURRENCY</span><span class="op">=</span>8                                  <span class="co"># rede lenta ou compartilhada</span></span>
+<span id="cb92-4"><a href="#cb92-4" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_MAX_CONNECTIONS</span><span class="op">=</span>16                             <span class="co"># teto mais baixo para toda a equipe</span></span></code></pre></div>
 <p>Na prática, o tempo de um recorte depende mais da conexão com o
 servidor do que do processador. Num notebook com 22 núcleos (Core Ultra
 7 155H, 32 GB), em 18/12/2026, os três pedidos de teste levaram, com o
@@ -2455,9 +2484,9 @@ conversão.</li>
 <h1 data-number="17" id="anexo-api-http"><span class="header-section-number">17</span> Anexo: API HTTP</h1>
 <p>O mesmo recorte também está disponível como API web (FastAPI) no
 pacote <code>eta-subset-api</code>. Para rodar:</p>
-<div class="sourceCode" id="cb93"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb93-1"><a href="#cb93-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
+<div class="sourceCode" id="cb94"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb94-1"><a href="#cb94-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
 <p>Exemplo de chamada:</p>
-<div class="sourceCode" id="cb94"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb94-1"><a href="#cb94-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
+<div class="sourceCode" id="cb95"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb95-1"><a href="#cb95-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
 <p>A documentação interativa fica em
 <code>http://localhost:8000/docs</code>. Hoje a API atende só à fonte
 <code>eta</code>.</p>

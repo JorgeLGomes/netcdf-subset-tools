@@ -65,8 +65,8 @@ import pandas as pd
 import xarray as xr
 import yaml
 
-DEFAULT_SOURCES = os.environ.get("SISMOM_SOURCES") or os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "sources.yaml")
+PACKAGE_SOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sources.yaml")
+DEFAULT_SOURCES = os.environ.get("SISMOM_SOURCES") or PACKAGE_SOURCES
 LEVEL_NAMES = {"lev", "plev", "level", "levels", "z_l", "z_i", "depth", "height", "zlev", "ct"}
 LON_UNITS = {"degrees_east", "degree_east", "degrees_e", "degree_e", "degreese"}
 LAT_UNITS = {"degrees_north", "degree_north", "degrees_n", "degree_n", "degreesn"}
@@ -467,18 +467,52 @@ class Source:
         raise SubsetError(f"nenhuma rodada com arquivos da fonte {self.name}")
 
 
-def load_sources(path: str) -> dict[str, Source]:
+def _read_yaml_sources(path: str) -> dict:
     if not os.path.exists(path):
         raise SubsetError(f"arquivo de fontes não encontrado: {path}")
     with open(path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
+    if not isinstance(cfg, dict):
+        raise SubsetError(f"{path}: o arquivo de fontes deve ter as seções defaults e sources")
+    return cfg
+
+
+def _raw_sources(path: str) -> dict:
+    """Fontes do YAML, já com os defaults do próprio arquivo: nome -> dict, ou None para
+    `fonte: null` (que, num arquivo do usuário, tira a fonte do pacote)."""
+    cfg = _read_yaml_sources(path)
     defaults = cfg.get("defaults", {}) or {}
+    return {name: None if s is None else {**defaults, **s}
+            for name, s in (cfg.get("sources") or {}).items()}
+
+
+def load_sources(path: str) -> dict[str, Source]:
+    """Lê as fontes. Um YAML que não é o do pacote se SOMA ao do pacote: fontes novas são
+    acrescentadas e as de mesmo nome são ajustadas campo a campo (só os campos que o
+    arquivo traz mudam). `fonte: null` tira uma fonte do pacote, e `substituir: true` no
+    topo do arquivo faz ele valer sozinho, como até a v1.16."""
+    cfg = _read_yaml_sources(path)
+    user = _raw_sources(path)
+    merge = (os.path.abspath(path) != os.path.abspath(PACKAGE_SOURCES)
+             and not cfg.get("substituir") and os.path.exists(PACKAGE_SOURCES))
+    raw = dict(_raw_sources(PACKAGE_SOURCES)) if merge else {}
+    for name, s in user.items():
+        if s is None:
+            raw.pop(name, None)
+        elif merge and name in raw:
+            own = (cfg.get("sources") or {}).get(name) or {}
+            raw[name] = {**raw[name], **own}  # só os campos escritos na fonte do usuário
+        elif merge:  # fonte nova: herda os defaults do pacote (servidor e padrão de nomes)
+            pkg_defaults = _read_yaml_sources(PACKAGE_SOURCES).get("defaults", {}) or {}
+            raw[name] = {**pkg_defaults, **s}
+        else:
+            raw[name] = s
     out = {}
-    for name, s in (cfg.get("sources") or {}).items():
-        s = {**defaults, **(s or {})}
+    for name, s in raw.items():
         missing = [k for k in ("path", "base_url", "filename_regex") if not s.get(k)]
         if missing:
-            raise SubsetError(f"fonte '{name}' sem {', '.join(missing)} em {path}")
+            raise SubsetError(f"fonte '{name}' sem {', '.join(missing)}"
+                              + (f" em {path}" if name in user else f" em {PACKAGE_SOURCES}"))
         rx = re.compile(s["filename_regex"])
         if not {"variable", "table"} <= set(rx.groupindex):
             raise SubsetError(f"filename_regex da fonte '{name}' precisa dos grupos variable e table")
