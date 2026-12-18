@@ -3,6 +3,15 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.11 (18/12/2026)
+
+- Pacote pip `netcdf-subset-tools` (`pyproject.toml`), instalável direto do GitHub (`pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools"`) ou pelo `.whl` da release.
+- Comandos `sismom-subset` e `sismom-convert` (e `python -m netcdf_subset_tools`), criados na instalação.
+- Extras opcionais: `[gis]` (rasterio), `[mapas]` (matplotlib) e `[all]`.
+- O código passa para o pacote `netcdf_subset_tools/` (`subset.py`, `converter.py`), com `sources.yaml` e `contornos.json.gz` como dados do pacote. `sismom_subset.py` e `sismom_convert.py` continuam na raiz como atalhos, então `python sismom_subset.py ...` e `from sismom_subset import convert` seguem funcionando sem instalar.
+- Variável de ambiente `SISMOM_SOURCES` para indicar outro cadastro de fontes.
+- Manual e README com o capítulo de instalação via pip.
+
 ## v1.10 (18/12/2026)
 
 - Novo formato `png`: um mapa por tempo e nível, com título (variável, unidade, data, nível, modelo), escala de cores por tipo de variável (igual para todos os tempos de um nível), costa, países e estados do Brasil (Natural Earth 1:50 m, em `contornos.json.gz`).

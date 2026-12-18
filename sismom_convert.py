@@ -1,65 +1,15 @@
 #!/usr/bin/env python3
-"""Conversão de NetCDF (recortes do sismom_subset.py ou qualquer NetCDF CF em grade lat/lon)
-para formatos binários e GIS. O código da conversão fica em sismom_subset.py; este arquivo
-é só a linha de comando para converter arquivos que já existem.
+"""Atalho para rodar a conversão sem instalar o pacote: python sismom_convert.py ...
 
-Formatos de saída:
-    grads    binário GrADS (.bin, float32) + descritor .ctl
-    bin      binário bruto (_raw.bin, float32 little-endian, ordem C) + metadados _raw.json
-    tif      GeoTIFF, uma imagem por tempo e nível, EPSG:4326  [requer rasterio]
-    cog      Cloud Optimized GeoTIFF, uma imagem por tempo e nível  [requer rasterio]
-    asc      Esri ASCII Grid (.asc + .prj + .aux.xml com variável/unidade/tempo), um por tempo/nível
-    txt      ASCII com cabeçalho completo da grade e um bloco por tempo/nível
-    csv      tabela longa: time, nível, lat, lon, valor
-    geojson  pontos de grade, com "bbox", "crs" e a descrição da grade em "grid"
-    xml      metadados ISO 19115/19139, um .xml por tempo e nível
-    wms      pasta pronta para WMS (COGs + XML + mapfile do MapServer + ImageMosaic/SLD/script do GeoServer)
-
-Uso:
-    python sismom_convert.py recorte.nc --to grads tif csv
-    python sismom_convert.py saida/*.nc --to tif -o gis/
-
-Como biblioteca:
-    from sismom_subset import convert
-    convert("recorte.nc", ["grads", "tif"], out_dir="saida")
+O código fica em netcdf_subset_tools/converter.py. Instalado via pip, use o comando sismom-convert.
 """
-import argparse
 import os
 import sys
-import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sismom_subset import DESCRIPTIONS, FORMATS, ConvertError, convert  # noqa: E402
-
-
-def main(argv=None):
-    p = argparse.ArgumentParser(
-        description="Converte NetCDF (lat/lon) para binário (GrADS, bruto) e formatos GIS.",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="formatos:\n" + "\n".join(f"  {k:8s} {v}" for k, v in DESCRIPTIONS.items() if k != "nc"))
-    p.add_argument("files", nargs="+", help="arquivo(s) NetCDF")
-    p.add_argument("--to", "-t", nargs="+", required=True, choices=[x for x in FORMATS if x != "nc"],
-                   metavar="FORMATO", help=" ".join(x for x in FORMATS if x != "nc"))
-    p.add_argument("-o", "--output", help="pasta de saída (padrão: a do arquivo de entrada)")
-    p.add_argument("--var", help="variável a converter (padrão: a principal)")
-    p.add_argument("--undef", type=float,
-                   help="valor para dado ausente (padrão: _FillValue no binário, -9999 nos rasters e no txt, vazio no CSV)")
-    p.add_argument("--csv-sem-cabecalho", action="store_true",
-                   help="CSV só com a linha de colunas (sem as linhas '#' da grade)")
-    a = p.parse_args(argv)
-    import sismom_subset
-    sismom_subset.CSV_HEADER = not a.csv_sem_cabecalho
-    warnings.formatwarning = lambda msg, *args, **kw: f"aviso: {msg}\n"
-    rc = 0
-    for path in a.files:
-        try:
-            for out in convert(path, a.to, a.output, a.var, a.undef):
-                print(out)
-        except ConvertError as e:
-            print(f"erro em {path}: {e}", file=sys.stderr)
-            rc = 1
-    return rc
-
+from netcdf_subset_tools import converter as _convert  # noqa: E402
 
 if __name__ == "__main__":
-    sys.exit(main())
+    _convert.cli()
+else:
+    sys.modules[__name__] = _convert

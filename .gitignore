@@ -31,3 +31,7 @@ sismom_cache/
 # sistema
 .DS_Store
 Thumbs.db
+
+# empacotamento
+build/
+dist/

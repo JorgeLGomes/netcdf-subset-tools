@@ -1,6 +1,7 @@
 @echo off
 rem Exemplos de extracao e conversao do sismom_subset.py (rodada 2026121500).
-rem Rode na pasta onde estao sismom_subset.py, sismom_convert.py e sources.yaml.
+rem Rode na pasta do repositorio (onde estao sismom_subset.py, sismom_convert.py e netcdf_subset_tools\).
+rem Com o pacote instalado via pip, troque "%PY% sismom_subset.py" por sismom-subset e "%PY% sismom_convert.py" por sismom-convert.
 rem Os resultados vao para a pasta saida\.
 chcp 65001 > nul
 set PY=python

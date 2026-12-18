@@ -1,17 +1,16 @@
 # NetCDF Subset Tools
 
-Ferramentas para recortar e converter os NetCDF do SisMOM: o script `sismom_subset.py`, o conversor `sismom_convert.py`, o manual e a API HTTP do Eta.
+Ferramentas para recortar e converter os NetCDF do SisMOM: o script `sismom_subset.py` (comando `sismom-subset`), o conversor `sismom_convert.py` (comando `sismom-convert`), instaláveis com o pip, o manual e a API HTTP do Eta.
 
-Script de linha de comando que recorta por **área, período e nível** os NetCDF do SisMOM (CPTEC/INPE), direto do servidor, sem baixar os arquivos inteiros. As fontes (modelos) ficam cadastradas em `sources.yaml`.
+Script de linha de comando que recorta por **área, período e nível** os NetCDF do SisMOM (CPTEC/INPE), direto do servidor, sem baixar os arquivos inteiros. As fontes (modelos) ficam cadastradas em `netcdf_subset_tools/sources.yaml`.
 
 ## Estrutura do repositório
 
 | Caminho | Conteúdo |
 |---|---|
-| `sismom_subset.py` | script de recorte e conversão |
-| `sources.yaml` | cadastro das fontes (Eta, BESM atmosfera, BESM oceano, MOM regional) |
-| `sismom_convert.py` | conversão de NetCDF que já existem |
-| `contornos.json.gz` | costa, fronteiras e estados do Brasil (Natural Earth 1:50 m, domínio público) para os mapas PNG |
+| `netcdf_subset_tools/` | pacote Python: `subset.py` (recorte e conversão), `converter.py` (conversão de NetCDF que já existem), `sources.yaml` (cadastro das fontes: Eta, BESM atmosfera, BESM oceano, MOM regional) e `contornos.json.gz` (costa, fronteiras e estados do Brasil, Natural Earth 1:50 m, domínio público, para os mapas PNG) |
+| `sismom_subset.py`, `sismom_convert.py` | atalhos para rodar da pasta do repositório sem instalar (`python sismom_subset.py ...`) |
+| `pyproject.toml` | empacotamento para o pip (comandos `sismom-subset` e `sismom-convert`) |
 | `exemplos.sh`, `exemplos.bat` | roteiro com 21 exemplos de extração e conversão |
 | `docs/` | manual e lista de níveis (Markdown, HTML e PDF); `docs/build.sh` regenera o HTML e o PDF |
 | `api/` | API HTTP (FastAPI) de recorte do Eta, com testes e Dockerfile |
@@ -19,13 +18,29 @@ Script de linha de comando que recorta por **área, período e nível** os NetCD
 
 ## Instalação
 
+Com o pip, direto do GitHub (Python 3.10 ou mais novo):
+
 ```bash
-pip install -r requirements.txt   # ou: pip install numpy pandas xarray h5py netCDF4 fsspec aiohttp pyyaml
-pip install rasterio   # opcional: GeoTIFF, COG, XML e WMS
-pip install matplotlib # opcional: mapas PNG
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools"
 ```
 
-Deixe `sismom_subset.py` e `sources.yaml` na mesma pasta (o `sismom_convert.py` é opcional), ou indique outro YAML com `--sources`.
+Isso instala as dependências e cria os comandos `sismom-subset` (recorte) e `sismom-convert` (conversão de NetCDF que já existem). Os extras são opcionais: `[gis]` instala o `rasterio` (GeoTIFF, COG, XML e WMS), `[mapas]` instala o `matplotlib` (mapas PNG) e `[all]` instala os dois. Sem extras:
+
+```bash
+pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
+```
+
+Para uma versão específica, acrescente a tag (`...netcdf-subset-tools@v1.11`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.11-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
+
+Depois de instalar:
+
+```bash
+sismom-subset                    # modo interativo
+sismom-subset --list-sources
+sismom-convert recorte.nc --to grads tif
+```
+
+Sem instalar, rode da pasta do repositório: `pip install -r requirements.txt` e depois `python sismom_subset.py ...` ou `python sismom_convert.py ...`. Nos exemplos deste README e do manual, `python sismom_subset.py` e `sismom-subset` são equivalentes.
 
 ## Fontes cadastradas
 
@@ -36,7 +51,7 @@ Deixe `sismom_subset.py` e `sources.yaml` na mesma pasta (o `sismom_convert.py` 
 | `besm-ocean` | BESM global, oceano e gelo (MOM6) | Oday, SIday, Ofx |
 | `mom-regional` | MOM6 regional, Atlântico Sul tropical (1/28°) | Ohr, Oday, Ofx |
 
-Para cadastrar uma fonte nova, copie um bloco em `sources.yaml` e ajuste `path`. Também dá para mudar `base_url`, `runs_url`, `run_regex` e `filename_regex`. O `path` aceita `{run}`, `{yyyy}`, `{mm}`, `{dd}` e `{hh}`.
+Para cadastrar uma fonte nova, copie o `sources.yaml` (o do pacote fica em `netcdf_subset_tools/sources.yaml`), acrescente um bloco, ajuste `path` e indique o arquivo com `--sources meu_sources.yaml` ou com a variável de ambiente `SISMOM_SOURCES`. Também dá para mudar `base_url`, `runs_url`, `run_regex` e `filename_regex`. O `path` aceita `{run}`, `{yyyy}`, `{mm}`, `{dd}` e `{hh}`.
 
 ## Uso
 
@@ -119,7 +134,7 @@ A conversão está embutida no `sismom_subset.py`: com `-f`, a saída já sai no
 
 O formato `wms` gera uma pasta pronta para publicar como WMS com as dimensões `TIME` e `ELEVATION`. A pasta traz os COGs, um XML ISO 19139 por imagem, o mapfile do MapServer (com uma camada por nível para clientes sem `ELEVATION`) e a configuração de ImageMosaic, o SLD e o script `publicar_geoserver.sh` do GeoServer. O pacote foi testado no MapServer 8.0.1 e no GeoServer 2.26.2.
 
-O `sismom_convert.py` opcional faz a mesma conversão sobre NetCDF que já existem.
+O `sismom_convert.py` (comando `sismom-convert`, quando instalado via pip) faz a mesma conversão sobre NetCDF que já existem. Como biblioteca: `from netcdf_subset_tools import convert`.
 
 ```bash
 # direto no recorte (sem "nc" na lista, o .nc intermediário é apagado)

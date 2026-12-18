@@ -1,7 +1,7 @@
 ---
 title: "sismom_subset.py — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.10"
+date: "Dezembro de 2026 · versão 1.11"
 lang: pt-BR
 ---
 
@@ -21,10 +21,10 @@ O script não baixa o arquivo inteiro, que pode ter de 3 a 13 GB. Ele lê só os
 
 Várias variáveis são baixadas em paralelo, e os metadados de cada arquivo ficam num cache local. Por isso, a segunda chamada sobre os mesmos arquivos é bem mais rápida (veja [Desempenho](#desempenho-e-boas-práticas)).
 
-As fontes ficam cadastradas no arquivo **`sources.yaml`**. Para incluir um modelo novo, não é preciso mexer no código.
+As fontes ficam cadastradas no arquivo **`sources.yaml`**, que vem com o pacote. Para incluir um modelo novo, não é preciso mexer no código.
 
 ::: dica
-**Atalho:** rode `python sismom_subset.py` sem argumentos para abrir o **modo interativo**, que pergunta a fonte, a rodada, a variável, a área, o período e os níveis.
+**Atalho:** rode `sismom-subset` (ou `python sismom_subset.py`) sem argumentos para abrir o **modo interativo**, que pergunta a fonte, a rodada, a variável, a área, o período e os níveis.
 :::
 
 # Instalação
@@ -34,7 +34,55 @@ As fontes ficam cadastradas no arquivo **`sources.yaml`**. Para incluir um model
 - Python 3.10 ou mais novo
 - Acesso HTTPS a `ftp.cptec.inpe.br`
 
-## Dependências
+## Com o pip (recomendado)
+
+O pacote `netcdf-subset-tools` instala as dependências e cria dois comandos: **`sismom-subset`** (recorte) e **`sismom-convert`** (conversão de NetCDF que já existem). Direto do GitHub:
+
+```bash
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools"
+```
+
+Os extras entre colchetes são opcionais:
+
+| Extra | Instala | Para |
+|---|---|---|
+| `[gis]` | `rasterio` | GeoTIFF, COG, XML e WMS |
+| `[mapas]` | `matplotlib` | mapas PNG (`png` e `pnggeo`) |
+| `[all]` | os dois | todos os formatos |
+
+Sem extras, só com os formatos que não dependem deles (`nc`, `grads`, `bin`, `asc`, `txt`, `csv`, `geojson`):
+
+```bash
+pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
+```
+
+Outras formas:
+
+```bash
+# uma versão específica (tag do GitHub)
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.11"
+# o .whl anexado à release no GitHub
+pip install "netcdf_subset_tools-1.11-py3-none-any.whl[all]"
+# a partir de um clone do repositório (-e para editar o código)
+pip install -e ".[all]"
+```
+
+Depois de instalar, os comandos ficam disponíveis em qualquer pasta:
+
+```bash
+sismom-subset --list-sources
+sismom-subset -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 -o saida/
+sismom-convert recorte.nc --to grads tif
+python -m netcdf_subset_tools --help     # o mesmo que sismom-subset
+```
+
+::: nota
+**Neste manual**, os exemplos usam `python sismom_subset.py` e `python sismom_convert.py`, que é como se roda sem instalar. Com o pacote instalado, troque por `sismom-subset` e `sismom-convert`: as opções são as mesmas.
+:::
+
+## Sem instalar
+
+Instale só as dependências e rode os scripts da pasta do repositório:
 
 ```bash
 pip install numpy pandas xarray h5py netCDF4 fsspec aiohttp pyyaml
@@ -50,17 +98,16 @@ mamba install -c conda-forge numpy pandas xarray h5py netcdf4 fsspec aiohttp pyy
 
 ## Arquivos
 
-Coloque os dois arquivos na mesma pasta:
+Para rodar sem instalar, use a pasta do repositório inteira (ou o zip da release), mantendo esta estrutura:
 
 | Arquivo | Para que serve |
 |---|---|
-| `sismom_subset.py` | o script |
-| `sources.yaml` | o cadastro das fontes (modelos) |
-| `sismom_convert.py` | opcional: converte NetCDF que já existem (a conversão do recorte já está embutida no `sismom_subset.py`) |
-| `contornos.json.gz` | costa, fronteiras e estados do Brasil (Natural Earth 1:50 m, domínio público) usados nos mapas PNG; sem ele, os mapas saem sem contornos |
+| `sismom_subset.py` | atalho para o recorte (`python sismom_subset.py ...`) |
+| `sismom_convert.py` | atalho para converter NetCDF que já existem (a conversão do recorte já está embutida no `sismom_subset.py`) |
+| `netcdf_subset_tools/` | o código (`subset.py`, `converter.py`), o cadastro das fontes (`sources.yaml`) e os contornos dos mapas (`contornos.json.gz`: costa, fronteiras e estados do Brasil, Natural Earth 1:50 m, domínio público; sem ele, os mapas saem sem contornos) |
 | `exemplos.sh` / `exemplos.bat` | opcional: roteiro com 21 exemplos de extração e conversão, para Linux/macOS e Windows (ver [Roteiro de exemplos](#roteiro-de-exemplos-de-extração-e-conversão)) |
 
-Se o YAML estiver em outro lugar, indique o caminho com `--sources caminho/sources.yaml`.
+Para usar outro cadastro de fontes (por exemplo, uma cópia do `sources.yaml` com um modelo a mais), indique o caminho com `--sources caminho/sources.yaml` ou defina a variável de ambiente `SISMOM_SOURCES` com esse caminho. Isso vale também para o pacote instalado via pip.
 
 ::: nota
 **Proxy:** o script respeita as variáveis `HTTPS_PROXY`/`HTTP_PROXY` do ambiente. Na rede do INPE com proxy, basta defini-las antes de rodar.
@@ -384,7 +431,7 @@ Para forçar o modo interativo junto com outras opções, por exemplo outro YAML
 
 A conversão está **embutida no `sismom_subset.py`**: com `-f/--format`, o script já entrega o dado no formato pedido, sem depender de outro arquivo. Quando `nc` não está na lista, o NetCDF é só um passo intermediário, gravado numa pasta temporária e apagado no fim, e na pasta de saída ficam só os arquivos pedidos.
 
-O `sismom_convert.py` é opcional. Ele serve para converter NetCDF que já existem (de recortes antigos ou qualquer NetCDF CF em grade lat/lon) e usa o código do `sismom_subset.py`, então os dois precisam estar na mesma pasta.
+O `sismom_convert.py` (comando `sismom-convert` no pacote instalado) é opcional. Ele serve para converter NetCDF que já existem (de recortes antigos ou qualquer NetCDF CF em grade lat/lon) e usa o mesmo código do recorte.
 
 | Formato | Arquivos gerados | Para que serve |
 |---|---|---|
@@ -439,7 +486,7 @@ Extensões reconhecidas no `-o`: `.nc`, `.ctl` (GrADS), `.bin` (bruto), `.tif`, 
 
 No modo interativo, o script pergunta os formatos depois dos níveis (o padrão é `nc`).
 
-## Sozinho: `python sismom_convert.py`
+## Sozinho: `sismom-convert` ou `python sismom_convert.py`
 
 ```bash
 python sismom_convert.py recorte.nc --to grads tif csv
@@ -458,7 +505,8 @@ python sismom_convert.py recorte.nc --to grads --undef=-9.99e8
 ## Como biblioteca
 
 ```python
-from sismom_subset import convert
+from netcdf_subset_tools import convert   # pacote instalado via pip
+# ou, na pasta do repositório sem instalar: from sismom_subset import convert
 arquivos = convert("recorte.nc", ["grads", "tif"], out_dir="saida")
 ```
 
@@ -1012,13 +1060,13 @@ Os atributos globais `history` e `source_url` registram quando o recorte foi fei
 
 # Uso como biblioteca
 
-As funções do script podem ser importadas em outros programas:
+As funções do script podem ser importadas em outros programas. Com o pacote instalado via pip, importe de `netcdf_subset_tools.subset` (sem instalar, na pasta do repositório, `from sismom_subset import ...` também funciona):
 
 ```python
-from sismom_subset import load_sources, parse_run, pick_files, load_meta, \
-    build_selection, write_subset, Query, parse_time
+from netcdf_subset_tools.subset import DEFAULT_SOURCES, load_sources, parse_run, pick_files, \
+    load_meta, build_selection, write_subset, Query, parse_time
 
-src = load_sources("sources.yaml")["eta"]
+src = load_sources(DEFAULT_SOURCES)["eta"]
 run = parse_run("latest", src)
 fe = pick_files(src, run, "tas", None)[0]
 meta = load_meta(fe.url, "tas")
@@ -1029,6 +1077,8 @@ write_subset([(meta, sel, new_lon)], "tas_sp.nc")
 ```
 
 # Cadastrando fontes no `sources.yaml`
+
+O `sources.yaml` que vem com o pacote fica em `netcdf_subset_tools/sources.yaml`. Para cadastrar uma fonte sem mexer na instalação, copie-o, edite a cópia e indique-a com `--sources minhas_fontes.yaml` ou com a variável de ambiente `SISMOM_SOURCES`. O caminho do arquivo do pacote aparece com `python -c "import netcdf_subset_tools as n; print(n.DEFAULT_SOURCES)"`.
 
 O arquivo tem duas seções. Em `defaults` ficam os valores comuns a todas as fontes, e em `sources` fica cada fonte. Os campos de uma fonte substituem os de `defaults`.
 
@@ -1086,7 +1136,7 @@ Se `filename_regex` tiver o grupo `period` (por exemplo `20261215-20261231`) e u
 
 | Opção | Descrição |
 |---|---|
-| `--sources ARQ` | arquivo YAML de fontes (padrão: `sources.yaml` ao lado do script) |
+| `--sources ARQ` | arquivo YAML de fontes (padrão: a variável `SISMOM_SOURCES`, se definida, ou o `sources.yaml` do pacote) |
 | `-s`, `--source` | fonte cadastrada |
 | `-r`, `--run` | rodada: `AAAAMMDDHH`, `AAAAMMDD`, `AAAA-MM-DD` ou `latest` (padrão) |
 | `-v`, `--var` | uma ou mais variáveis, opcionalmente no formato `var:tabela` |

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exemplos de extração e conversão do sismom_subset.py (rodada 2026121500).
-# Rode na pasta onde estão sismom_subset.py, sismom_convert.py e sources.yaml.
+# Rode na pasta do repositório (onde estão sismom_subset.py, sismom_convert.py e netcdf_subset_tools/).
+# Com o pacote instalado via pip, troque "$PY sismom_subset.py" por sismom-subset e "$PY sismom_convert.py" por sismom-convert.
 # Os resultados vão para a pasta saida/.
 set -e
 PY=${PY:-python3}
