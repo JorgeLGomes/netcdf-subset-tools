@@ -11,7 +11,8 @@ Script de linha de comando que recorta por **área, período e nível** os NetCD
 | `sismom_subset.py` | script de recorte e conversão |
 | `sources.yaml` | cadastro das fontes (Eta, BESM atmosfera, BESM oceano, MOM regional) |
 | `sismom_convert.py` | conversão de NetCDF que já existem |
-| `exemplos.sh`, `exemplos.bat` | roteiro com 19 exemplos de extração e conversão |
+| `contornos.json.gz` | costa, fronteiras e estados do Brasil (Natural Earth 1:50 m, domínio público) para os mapas PNG |
+| `exemplos.sh`, `exemplos.bat` | roteiro com 21 exemplos de extração e conversão |
 | `docs/` | manual e lista de níveis (Markdown, HTML e PDF); `docs/build.sh` regenera o HTML e o PDF |
 | `api/` | API HTTP (FastAPI) de recorte do Eta, com testes e Dockerfile |
 | `CHANGELOG.md` | histórico de versões |
@@ -21,6 +22,7 @@ Script de linha de comando que recorta por **área, período e nível** os NetCD
 ```bash
 pip install -r requirements.txt   # ou: pip install numpy pandas xarray h5py netCDF4 fsspec aiohttp pyyaml
 pip install rasterio   # opcional: GeoTIFF, COG, XML e WMS
+pip install matplotlib # opcional: mapas PNG
 ```
 
 Deixe `sismom_subset.py` e `sources.yaml` na mesma pasta (o `sismom_convert.py` é opcional), ou indique outro YAML com `--sources`.
@@ -40,7 +42,7 @@ Para cadastrar uma fonte nova, copie um bloco em `sources.yaml` e ajuste `path`.
 
 Sem argumentos, o script abre um **modo interativo**: você escolhe a fonte, a rodada, a variável, a área, o período e os níveis. A lista de variáveis mostra o nome longo e a unidade de cada uma (use `--short-names` para a lista curta). A pergunta de níveis só aparece para variáveis com dimensão vertical, e a de período é pulada para campos fixos.
 
-O manual completo está em [`docs/manual.pdf`](docs/manual.pdf) e [`docs/manual.html`](docs/manual.html), e a lista de níveis de cada arquivo em [`docs/niveis.pdf`](docs/niveis.pdf). O roteiro `exemplos.sh` (Linux/macOS) ou `exemplos.bat` (Windows) roda 19 exemplos de extração e conversão e grava tudo em `saida/`.
+O manual completo está em [`docs/manual.pdf`](docs/manual.pdf) e [`docs/manual.html`](docs/manual.html), e a lista de níveis de cada arquivo em [`docs/niveis.pdf`](docs/niveis.pdf). O roteiro `exemplos.sh` (Linux/macOS) ou `exemplos.bat` (Windows) roda 21 exemplos de extração e conversão e grava tudo em `saida/`.
 
 ```bash
 python sismom_subset.py
@@ -86,7 +88,7 @@ python sismom_subset.py -s mom-regional --var thetao --point -38.4 -13.1 --level
 | `--levels` | níveis exatos (hPa na atmosfera, metros no oceano) |
 | `--level-range MIN MAX` | todos os níveis no intervalo |
 | `-o` | pasta de saída, ou um arquivo (`.nc`, `.tif`, `.csv`...) quando é só uma variável |
-| `-f/--format` | `nc` (padrão), `grads`, `bin`, `tif`, `cog`, `asc`, `txt`, `csv`, `geojson`, `xml`, `wms` |
+| `-f/--format` | `nc` (padrão), `grads`, `bin`, `tif`, `cog`, `asc`, `txt`, `csv`, `geojson`, `xml`, `wms`, `png`, `pnggeo` |
 | `-j/--jobs` | variáveis em paralelo (padrão 4) |
 | `--no-cache`, `--refresh-cache`, `--clear-cache` | controle do cache local de metadados |
 | `--dry-run` | só estima o volume |
@@ -111,9 +113,9 @@ O script só lê NetCDF4/HDF5. As rodadas antigas com outro formato (por exemplo
 
 ## Conversão de formatos
 
-A conversão está embutida no `sismom_subset.py`: com `-f`, a saída já sai no formato pedido (sem `nc` na lista, o NetCDF intermediário nem aparece na pasta). Com uma variável, a extensão do `-o` (`.tif`, `.csv`, `.ctl`...) já escolhe o formato. Formatos: `grads` (.ctl + .bin), `bin` (binário bruto + .json), `tif` (GeoTIFF), `cog` (Cloud Optimized GeoTIFF), `asc` (Esri ASCII Grid + `.aux.xml`), `txt` (ASCII com cabeçalho completo da grade), `csv` (grade em linhas `#` no cabeçalho; `--csv-sem-cabecalho` desliga), `geojson` (com `bbox`, `crs` e descrição da grade), `xml` (metadados ISO 19139) e `wms`.
+A conversão está embutida no `sismom_subset.py`: com `-f`, a saída já sai no formato pedido (sem `nc` na lista, o NetCDF intermediário nem aparece na pasta). Com uma variável, a extensão do `-o` (`.tif`, `.csv`, `.ctl`...) já escolhe o formato. Formatos: `grads` (.ctl + .bin), `bin` (binário bruto + .json), `tif` (GeoTIFF), `cog` (Cloud Optimized GeoTIFF), `asc` (Esri ASCII Grid + `.aux.xml`), `txt` (ASCII com cabeçalho completo da grade), `csv` (grade em linhas `#` no cabeçalho; `--csv-sem-cabecalho` desliga), `geojson` (com `bbox`, `crs` e descrição da grade), `xml` (metadados ISO 19139), `wms`, `png` (mapa com título, escala de cores, costa, países e estados) e `pnggeo` (PNG georreferenciado com `.pgw`/`.prj` para GIS e mapas web).
 
-`tif`, `cog`, `asc`, `xml` e `wms` geram **uma imagem por tempo e nível** (`..._2026121600_850.tif`).
+`tif`, `cog`, `asc`, `xml`, `wms`, `png` e `pnggeo` geram **uma imagem por tempo e nível** (`..._2026121600_850.tif`).
 
 O formato `wms` gera uma pasta pronta para publicar como WMS com as dimensões `TIME` e `ELEVATION`. A pasta traz os COGs, um XML ISO 19139 por imagem, o mapfile do MapServer (com uma camada por nível para clientes sem `ELEVATION`) e a configuração de ImageMosaic, o SLD e o script `publicar_geoserver.sh` do GeoServer. O pacote foi testado no MapServer 8.0.1 e no GeoServer 2.26.2.
 

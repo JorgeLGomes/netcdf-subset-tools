@@ -3,6 +3,13 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.10 (18/12/2026)
+
+- Novo formato `png`: um mapa por tempo e nível, com título (variável, unidade, data, nível, modelo), escala de cores por tipo de variável (igual para todos os tempos de um nível), costa, países e estados do Brasil (Natural Earth 1:50 m, em `contornos.json.gz`).
+- Novo formato `pnggeo`: PNG georreferenciado (`.pgw`, `.prj`, `.aux.xml`) para sobrepor em GIS e mapas web, com uma legenda por nível.
+- `-o arquivo.png` escolhe o formato `png`. `matplotlib` passa a ser dependência opcional.
+- Dois exemplos novos no roteiro (21 no total).
+
 ## v1.9 (18/12/2026)
 
 - Roteiro com 19 exemplos de extração e conversão (`exemplos.sh` e `exemplos.bat`) e capítulo correspondente no manual.

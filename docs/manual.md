@@ -1,7 +1,7 @@
 ---
 title: "sismom_subset.py — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.9"
+date: "Dezembro de 2026 · versão 1.10"
 lang: pt-BR
 ---
 
@@ -17,7 +17,7 @@ Você escolhe:
 - **a variável** (`tas`, `pr`, `ta`, `thetao`...) e, quando houver mais de uma, a tabela (`1hr`, `day`, `6hrPlev`...);
 - **a área** (caixa de lat/lon ou um ponto), **o período** e **os níveis**.
 
-O script não baixa o arquivo inteiro, que pode ter de 3 a 13 GB. Ele lê só os blocos necessários via HTTP Range e grava um NetCDF4 pequeno, com as coordenadas, os atributos CF, o `_FillValue` e o `time_bnds` do original. Com `-f`, o recorte já sai convertido para GrADS, binário, GeoTIFF, Cloud Optimized GeoTIFF, ASCII, CSV, GeoJSON, metadados ISO 19139 ou um pacote pronto para WMS (MapServer e GeoServer).
+O script não baixa o arquivo inteiro, que pode ter de 3 a 13 GB. Ele lê só os blocos necessários via HTTP Range e grava um NetCDF4 pequeno, com as coordenadas, os atributos CF, o `_FillValue` e o `time_bnds` do original. Com `-f`, o recorte já sai convertido para GrADS, binário, GeoTIFF, Cloud Optimized GeoTIFF, ASCII, CSV, GeoJSON, metadados ISO 19139, um pacote pronto para WMS (MapServer e GeoServer) ou mapas PNG.
 
 Várias variáveis são baixadas em paralelo, e os metadados de cada arquivo ficam num cache local. Por isso, a segunda chamada sobre os mesmos arquivos é bem mais rápida (veja [Desempenho](#desempenho-e-boas-práticas)).
 
@@ -39,12 +39,13 @@ As fontes ficam cadastradas no arquivo **`sources.yaml`**. Para incluir um model
 ```bash
 pip install numpy pandas xarray h5py netCDF4 fsspec aiohttp pyyaml
 pip install rasterio   # opcional: GeoTIFF, COG, XML e WMS
+pip install matplotlib # opcional: mapas PNG (png e pnggeo)
 ```
 
 Com conda/mamba:
 
 ```bash
-mamba install -c conda-forge numpy pandas xarray h5py netcdf4 fsspec aiohttp pyyaml rasterio
+mamba install -c conda-forge numpy pandas xarray h5py netcdf4 fsspec aiohttp pyyaml rasterio matplotlib
 ```
 
 ## Arquivos
@@ -56,7 +57,8 @@ Coloque os dois arquivos na mesma pasta:
 | `sismom_subset.py` | o script |
 | `sources.yaml` | o cadastro das fontes (modelos) |
 | `sismom_convert.py` | opcional: converte NetCDF que já existem (a conversão do recorte já está embutida no `sismom_subset.py`) |
-| `exemplos.sh` / `exemplos.bat` | opcional: roteiro com 19 exemplos de extração e conversão, para Linux/macOS e Windows (ver [Roteiro de exemplos](#roteiro-de-exemplos-de-extração-e-conversão)) |
+| `contornos.json.gz` | costa, fronteiras e estados do Brasil (Natural Earth 1:50 m, domínio público) usados nos mapas PNG; sem ele, os mapas saem sem contornos |
+| `exemplos.sh` / `exemplos.bat` | opcional: roteiro com 21 exemplos de extração e conversão, para Linux/macOS e Windows (ver [Roteiro de exemplos](#roteiro-de-exemplos-de-extração-e-conversão)) |
 
 Se o YAML estiver em outro lugar, indique o caminho com `--sources caminho/sources.yaml`.
 
@@ -245,7 +247,7 @@ Para ver quais níveis existem, use `--info` (uma variável) ou `--list-levels` 
 | `-o pasta/` (padrão: `.`) | grava um arquivo por variável, com nome automático |
 | `-o arquivo.nc` | nome exato (só quando o comando tem uma variável) |
 | `-o arquivo.tif` / `.ctl` / `.csv` / `.geojson` ... | com uma variável, a extensão do `-o` já escolhe o formato de saída |
-| `-f` / `--format nc grads bin tif cog asc txt csv geojson xml wms` | um ou mais formatos (padrão `nc`). Sem `nc` na lista, o NetCDF intermediário é apagado e só ficam os formatos pedidos. `tif`, `cog`, `asc`, `xml` e `wms` geram **uma imagem por tempo e nível** |
+| `-f` / `--format nc grads bin tif cog asc txt csv geojson xml wms png pnggeo` | um ou mais formatos (padrão `nc`). Sem `nc` na lista, o NetCDF intermediário é apagado e só ficam os formatos pedidos. `tif`, `cog`, `asc`, `xml`, `wms`, `png` e `pnggeo` geram **uma imagem por tempo e nível** |
 | `--undef VALOR` | valor de dado ausente nos formatos binário e GIS |
 | `--csv-sem-cabecalho` | grava o CSV sem as linhas `#` de grade, só com a linha de colunas |
 | `--complevel 0-9` | compressão zlib do NetCDF de saída (padrão 4) |
@@ -397,6 +399,8 @@ O `sismom_convert.py` é opcional. Ele serve para converter NetCDF que já exist
 | `geojson` | `.geojson` | pontos de grade com os valores de cada tempo/nível nas propriedades (até 200 mil pontos); o arquivo traz `bbox`, `crs` e um membro `grid` com a descrição da grade |
 | `xml` | `_AAAAMMDDHH[_nível].xml` | metadados **ISO 19115/19139** de cada imagem (título, resumo, instituição, contato, licença, extensão geográfica, tempo, nível, mínimo e máximo, arquivo de origem), com o mesmo nome das imagens `tif` |
 | `wms` | pasta `_wms/` | pacote pronto para publicar como **WMS** com as dimensões `TIME` e `ELEVATION`: COGs, XML ISO 19139, mapfile do MapServer, ImageMosaic + SLD + script REST do GeoServer (ver [Publicação em WMS](#publicação-em-wms-mapserver-e-geoserver)) |
+| `png` | `_AAAAMMDDHH[_nível].png` | **mapa pronto para ver ou apresentar**, um por tempo e nível: título (variável, unidade, data, nível, modelo), escala de cores, costa, países e estados do Brasil (requer `matplotlib`) |
+| `pnggeo` | `_AAAAMMDDHH[_nível]_geo.png` + `.pgw` + `.prj` + `.aux.xml`, e `_legenda.png` | PNG **georreferenciado** (um pixel por ponto de grade, valor ausente transparente) para sobrepor no QGIS ou num mapa web, mais uma legenda por nível (requer `matplotlib`) |
 
 ## No recorte: `-f` / `--format`
 
@@ -429,7 +433,7 @@ Saída típica:
   salvo em out/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503.txt
 ```
 
-Extensões reconhecidas no `-o`: `.nc`, `.ctl` (GrADS), `.bin` (bruto), `.tif`, `.asc`, `.txt`, `.csv`, `.geojson`. Com `-o tas_sp.tif`, as imagens saem como `tas_sp_2026121500.tif`, `tas_sp_2026121501.tif` etc.
+Extensões reconhecidas no `-o`: `.nc`, `.ctl` (GrADS), `.bin` (bruto), `.tif`, `.asc`, `.txt`, `.csv`, `.geojson`, `.png`. Com `-o tas_sp.tif`, as imagens saem como `tas_sp_2026121500.tif`, `tas_sp_2026121501.tif` etc.
 
 **Nome das imagens.** Nos formatos de uma imagem por tempo e nível, o sufixo é o tempo em UTC (`AAAAMMDDHH`, ou `AAAAMMDDHHmm` quando há minutos, como nos dados horários do MOM às `hh:30`) seguido do nível, com `p` no lugar do ponto decimal: `_2026121600_850.tif`, `_202612150630_9p005.tif`. Campos fixos usam `_fixo`.
 
@@ -445,7 +449,7 @@ python sismom_convert.py recorte.nc --to grads --undef=-9.99e8
 
 | Opção | Descrição |
 |---|---|
-| `--to` / `-t` | um ou mais formatos: `grads bin tif cog asc txt csv geojson xml wms` |
+| `--to` / `-t` | um ou mais formatos: `grads bin tif cog asc txt csv geojson xml wms png pnggeo` |
 | `-o` | pasta de saída (padrão: a do arquivo de entrada) |
 | `--var` | variável a converter (padrão: a principal do arquivo) |
 | `--undef` | valor de dado ausente (padrão: o `_FillValue` nos binários, `-9999` nos rasters e vazio no CSV) |
@@ -603,6 +607,20 @@ http://SEU_GEOSERVER/geoserver/sismom/wms?SERVICE=WMS&REQUEST=GetMap
 
 O formato `xml`, e a pasta `metadados/` do pacote `wms`, trazem um arquivo ISO 19115/19139 por imagem, que pode ser importado em catálogos como o GeoNetwork. Cada arquivo descreve o título (variável, tempo e nível), um resumo com o modelo, o experimento e o membro, a instituição e o contato do arquivo original, a licença e as palavras-chave. Também descreve o CRS (EPSG:4326), a grade (colunas, linhas e resolução), a extensão geográfica, o instante de tempo, o nível vertical, o mínimo e o máximo da imagem e o endereço do arquivo de origem no servidor.
 
+## Mapas PNG
+
+O formato `png` gera um mapa por tempo e nível, pronto para relatórios e apresentações:
+
+- **título** com o nome longo e a unidade, a data/hora em UTC, o nível e o modelo;
+- **escala de cores** escolhida pelo tipo de variável: tons de azul a partir de zero para chuva, azul-vermelho para temperatura, divergente centrada em zero para vento e `viridis` para o resto;
+- **faixa de cores igual para todos os tempos de um mesmo nível** (percentis 2 a 98), para que a sequência de mapas possa ser comparada; o valor ausente (por exemplo, terra numa variável de oceano) aparece em cinza;
+- **costa, países e estados do Brasil** (Natural Earth 1:50 m, no arquivo `contornos.json.gz` ao lado do script), inclusive em caixas que cruzam a linha de data;
+- a grade original é desenhada sem interpolação, inclusive a gaussiana do BESM.
+
+O `pnggeo` serve para outro uso: é uma imagem "crua", com um pixel por ponto de grade e o norte em cima, acompanhada do *world file* `.pgw`, do `.prj` e de um `.aux.xml` com o CRS. O QGIS e o GDAL a abrem já posicionada em EPSG:4326. Num mapa web, ela pode ser usada como *image overlay* (por exemplo, `L.imageOverlay` no Leaflet) com os limites do `.pgw`. A `_legenda.png` de cada nível traz a escala de cores.
+
+Num recorte de um ponto só (`--point`), não há mapa a desenhar: use `csv` ou `txt`.
+
 ## Detalhes e limitações
 
 - **Grade regular nos rasters:** GeoTIFF e ASCII Grid exigem espaçamento constante. Quando a latitude não é uniforme, como na grade gaussiana do BESM atmosfera em áreas grandes ou na grade do oceano global, o script interpola linearmente só na latitude e avisa. Os formatos `nc`, `grads`, `bin`, `csv` e `geojson` mantêm a grade original.
@@ -610,11 +628,11 @@ O formato `xml`, e a pasta `metadados/` do pacote `wms`, trazem um arquivo ISO 1
 - **Orientação:** GeoTIFF e ASCII Grid são gravados com o norte em cima (padrão GIS). O GrADS e o binário bruto usam a ordem sul para norte.
 - **Pontos isolados** (`--point`): use `csv` ou `geojson`. Um raster de 1 × 1 pixel não tem resolução definida.
 - **GeoTIFF, COG, XML e WMS** requerem `pip install rasterio`. Sem ele, use `asc`, que não tem dependências extras.
-- **Imagens por tempo e nível:** `tif`, `cog`, `asc`, `xml` e `wms` sempre geram um arquivo por combinação de tempo e nível. Um pedido de 31 dias × 2 níveis gera 62 imagens. Use `--step` e `--levels` para controlar a quantidade.
+- **Imagens por tempo e nível:** `tif`, `cog`, `asc`, `xml`, `wms`, `png` e `pnggeo` sempre geram um arquivo por combinação de tempo e nível. Um pedido de 31 dias × 2 níveis gera 62 imagens. Use `--step` e `--levels` para controlar a quantidade.
 
 ## Validação
 
-As conversões foram conferidas com ferramentas independentes em recortes das quatro fontes. O conteúdo do `txt` e dos `.asc` (lidos pelo GDAL, com os metadados do `.aux.xml`) também foi comparado com o NetCDF. O CDO (`cdo import_binary`) leu cada `.ctl` + `.bin` e reproduziu os valores, as coordenadas e os tempos do NetCDF. O rasterio/GDAL leu os GeoTIFF com CRS, extensão e valores corretos, e cada imagem `tif`/`cog` é idêntica, valor a valor, ao tempo e nível correspondentes do NetCDF. O `gdalinfo` confirma `LAYOUT=COG` nos COGs. Os XML passaram na validação contra o XSD oficial da ISO 19139 (versão 2007-04-17). O pacote `wms` foi publicado no **MapServer 8.0.1** e no **GeoServer 2.26.2**. Nos dois, `GetCapabilities` anuncia as dimensões `time` e `elevation`. No GeoServer, o `GetCoverage` (WCS) de cada tempo e nível devolveu exatamente os valores da imagem original. No MapServer, o `GetMap` com `TIME`/`ELEVATION` e as camadas por nível devolveram as imagens esperadas. O binário bruto e o CSV também foram comparados valor a valor com o NetCDF.
+As conversões foram conferidas com ferramentas independentes em recortes das quatro fontes. O conteúdo do `txt` e dos `.asc` (lidos pelo GDAL, com os metadados do `.aux.xml`) também foi comparado com o NetCDF. O CDO (`cdo import_binary`) leu cada `.ctl` + `.bin` e reproduziu os valores, as coordenadas e os tempos do NetCDF. O rasterio/GDAL leu os GeoTIFF com CRS, extensão e valores corretos, e cada imagem `tif`/`cog` é idêntica, valor a valor, ao tempo e nível correspondentes do NetCDF. O `gdalinfo` confirma `LAYOUT=COG` nos COGs. Os XML passaram na validação contra o XSD oficial da ISO 19139 (versão 2007-04-17). O pacote `wms` foi publicado no **MapServer 8.0.1** e no **GeoServer 2.26.2**. Nos dois, `GetCapabilities` anuncia as dimensões `time` e `elevation`. No GeoServer, o `GetCoverage` (WCS) de cada tempo e nível devolveu exatamente os valores da imagem original. No MapServer, o `GetMap` com `TIME`/`ELEVATION` e as camadas por nível devolveram as imagens esperadas. Os mapas PNG foram conferidos visualmente nas quatro fontes, inclusive na caixa que cruza a linha de data. O GDAL leu os `pnggeo` com CRS EPSG:4326 e os mesmos limites do NetCDF. O binário bruto e o CSV também foram comparados valor a valor com o NetCDF.
 
 # Roteiro de exemplos de extração e conversão
 
@@ -866,6 +884,39 @@ besm_atmos_ta_day_2026121500.map
 ... e mais 1 arquivo(s)
 ```
 
+### Mapas PNG: chuva diária na América do Sul, um mapa por dia
+
+Cada mapa tem título (variável, data, nível), escala de cores, costa, países e estados do Brasil.
+
+```bash
+python3 sismom_subset.py -s besm-atmos -r 2026121500 -v pr:day --bbox -82 -56 -34 13 --start 2026-12-16 --end 2026-12-18 -f png -o saida/png
+```
+
+Gera (6 s):
+
+```text
+besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026121800_2026121600.png
+besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026121800_2026121700.png
+besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026121800_2026121800.png
+```
+
+### PNG georreferenciado para sobrepor no QGIS ou num mapa web
+
+Gera _geo.png + .pgw + .prj + .aux.xml por tempo/nível e uma _legenda.png por nível.
+
+```bash
+python3 sismom_subset.py -s eta -r 2026121500 -v ua --levels 850 --bbox -58 -34 -48 -22 --start 2026-12-15T00 --end 2026-12-15T06 -f pnggeo -o saida/png
+```
+
+Gera (5 s):
+
+```text
+eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121506_850_legenda.png
+eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121506_2026121500_850_geo.png
+eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121506_2026121500_850_geo.pgw
+... e mais 6 arquivo(s)
+```
+
 ### Vários formatos de uma vez, mantendo o NetCDF
 
 Com nc na lista, o NetCDF também fica na pasta.
@@ -1048,7 +1099,7 @@ Se `filename_regex` tiver o grupo `period` (por exemplo `20261215-20261231`) e u
 | `--levels` | níveis exatos |
 | `--level-range` | intervalo de níveis `MIN MAX` |
 | `-o`, `--output` | pasta de saída, ou nome do arquivo quando há uma variável (a extensão escolhe o formato se `-f` não for dado) |
-| `-f`, `--format` | formatos de saída: `nc` (padrão), `grads`, `bin`, `tif`, `cog`, `asc`, `txt`, `csv`, `geojson`, `xml`, `wms` |
+| `-f`, `--format` | formatos de saída: `nc` (padrão), `grads`, `bin`, `tif`, `cog`, `asc`, `txt`, `csv`, `geojson`, `xml`, `wms`, `png`, `pnggeo` |
 | `--undef` | valor de dado ausente nos formatos convertidos |
 | `--csv-sem-cabecalho` | CSV só com a linha de colunas, sem as linhas `#` da grade |
 | `--max-gb` | volume máximo lido do servidor por variável (padrão 3; `0` = sem limite) |

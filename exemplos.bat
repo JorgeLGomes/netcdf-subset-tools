@@ -71,6 +71,14 @@ echo == c07: Pacote WMS (MapServer/GeoServer) com tempo e nível
 %PY% sismom_subset.py -s besm-atmos -r 2026121500 -v ta:day --levels 850 200 --bbox -80 -40 -30 10 --start 2026-12-16 --end 2026-12-18 -f wms -o saida/wms
 if errorlevel 1 echo   (erro no exemplo c07)
 
+echo == c09: Mapas PNG: chuva diária na América do Sul, um mapa por dia
+%PY% sismom_subset.py -s besm-atmos -r 2026121500 -v pr:day --bbox -82 -56 -34 13 --start 2026-12-16 --end 2026-12-18 -f png -o saida/png
+if errorlevel 1 echo   (erro no exemplo c09)
+
+echo == c10: PNG georreferenciado para sobrepor no QGIS ou num mapa web
+%PY% sismom_subset.py -s eta -r 2026121500 -v ua --levels 850 --bbox -58 -34 -48 -22 --start 2026-12-15T00 --end 2026-12-15T06 -f pnggeo -o saida/png
+if errorlevel 1 echo   (erro no exemplo c10)
+
 echo == c08: Vários formatos de uma vez, mantendo o NetCDF
 %PY% sismom_subset.py -s eta -r 2026121500 -v tas pr --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-15T02 -f nc grads csv -o saida/varios
 if errorlevel 1 echo   (erro no exemplo c08)

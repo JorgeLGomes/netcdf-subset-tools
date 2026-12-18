@@ -29,7 +29,7 @@ Listagens, metadados e o índice de blocos de cada arquivo ficam em cache em
 Várias variáveis são processadas em paralelo (-j, padrão 4).
 
 Dependências: pip install numpy pandas xarray h5py netCDF4 fsspec aiohttp pyyaml
-              (+ rasterio para tif, cog, xml e wms)
+              (+ rasterio para tif, cog, xml e wms; matplotlib para png e pnggeo)
 """
 from __future__ import annotations
 
@@ -865,7 +865,7 @@ def _copy_h5py(meta, sel, offs, var, prog):
 # NetCDF -> binário (GrADS, bruto) e GIS (GeoTIFF, ASCII Grid, ASCII com cabeçalho, CSV, GeoJSON).
 # Também disponível sozinho em sismom_convert.py.
 
-FORMATS = ("nc", "grads", "bin", "tif", "cog", "asc", "txt", "csv", "geojson", "xml", "wms")
+FORMATS = ("nc", "grads", "bin", "tif", "cog", "asc", "txt", "csv", "geojson", "xml", "wms", "png", "pnggeo")
 DESCRIPTIONS = {
     "nc": "NetCDF4 (o próprio recorte)",
     "grads": "binário GrADS (.bin + .ctl)",
@@ -878,6 +878,8 @@ DESCRIPTIONS = {
     "geojson": "pontos de grade em GeoJSON",
     "xml": "metadados ISO 19115/19139, um .xml por tempo/nível",
     "wms": "pasta pronta para WMS: COGs + XML + mapfile MapServer + ImageMosaic/SLD do GeoServer",
+    "png": "mapa PNG por tempo/nível, com título, escala de cores, costa e fronteiras (requer matplotlib)",
+    "pnggeo": "PNG georreferenciado (.pgw + .prj) por tempo/nível, para sobrepor em GIS/WebGIS, + legenda",
 }
 WGS84_WKT = ('GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],'
              'PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433],AUTHORITY["EPSG","4326"]]')
@@ -1881,8 +1883,202 @@ GeoServer
     return [root + os.sep, readme, mapfile, sh]
 
 
+# ------------------------------------------------------------- PNG ---
+# png:    mapa pronto para ver/apresentar (título, escala de cores, costa, países, estados)
+# pnggeo: imagem "crua" georreferenciada (.pgw + .prj) para sobrepor em GIS/WebGIS
+
+CONTOURS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "contornos.json.gz")
+_CONTOURS = None
+
+
+def _contours():
+    """Costa, fronteiras e estados do Brasil (Natural Earth 1:50m, domínio público)."""
+    global _CONTOURS
+    if _CONTOURS is None:
+        try:
+            import gzip
+            with gzip.open(CONTOURS_FILE, "rt", encoding="utf-8") as fh:
+                _CONTOURS = json.load(fh)
+        except OSError:
+            warnings.warn(f"png: {os.path.basename(CONTOURS_FILE)} não encontrado ao lado do script; "
+                          "mapas sem linha de costa", stacklevel=3)
+            _CONTOURS = {}
+    return _CONTOURS
+
+
+def _mpl():
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        raise ConvertError("PNG requer o pacote matplotlib (pip install matplotlib)")
+    return matplotlib, plt
+
+
+_VAR_STYLE = (  # (teste, colormap, divergente, mínimo zero)
+    (lambda n, ln: n in ("pr", "prc", "prsn", "prge", "mrros") or "precip" in ln or "rain" in ln,
+     "YlGnBu", False, True),
+    (lambda n, ln: n in ("ua", "va", "uas", "vas", "uo", "vo", "wap", "omega") or "wind" in ln
+     or "velocity" in ln, "RdBu_r", True, False),
+    (lambda n, ln: "temperat" in ln or n in ("ta", "tas", "ts", "tos", "thetao", "tasmax", "tasmin"),
+     "RdYlBu_r", False, False),
+    (lambda n, ln: n.startswith(("hur", "hus")) or "humid" in ln, "YlGnBu", False, False),
+)
+
+
+def _style(f: Field):
+    n, ln = f.name.lower(), f.long_name.lower()
+    for test, cmap, div, zero in _VAR_STYLE:
+        if test(n, ln):
+            return cmap, div, zero
+    return "viridis", False, False
+
+
+def _vrange(f: Field, iz: int, div: bool, zero: bool):
+    """Faixa de cores de um nível, igual para todos os tempos (percentis 2-98)."""
+    v = f.data[:, iz]
+    v = v[np.isfinite(v)]
+    if not v.size:
+        return 0.0, 1.0
+    lo, hi = (float(x) for x in np.percentile(v, [2, 98]))
+    if div:
+        m = max(abs(lo), abs(hi)) or 1.0
+        return -m, m
+    if zero:
+        lo = 0.0
+    if hi <= lo:
+        hi = lo + (abs(lo) * 0.01 or 1.0)
+    return lo, hi
+
+
+def _edges(c: np.ndarray) -> np.ndarray:
+    if c.size == 1:
+        return np.array([c[0] - 0.5, c[0] + 0.5])
+    mid = (c[:-1] + c[1:]) / 2
+    return np.concatenate([[2 * c[0] - mid[0]], mid, [2 * c[-1] - mid[-1]]])
+
+
+def _draw_contours(ax, lon_min, lon_max):
+    from matplotlib.collections import LineCollection
+    styles = {"estados": ("#9a9a9a", 0.4), "paises": ("#444444", 0.6), "costa": ("#111111", 0.7)}
+    shifts = [s for s in (-360, 0, 360) if lon_min - 1 < 180 + s and lon_max + 1 > -180 + s]
+    for key, (color, lw) in styles.items():
+        lines = _contours().get(key, [])
+        if not lines:
+            continue
+        segs = [np.asarray(l, dtype="f4") + np.array([s, 0], "f4") for s in shifts for l in lines]
+        ax.add_collection(LineCollection(segs, colors=color, linewidths=lw, zorder=3))
+
+
+def _title_parts(f: Field, it: int, iz: int):
+    a = f.ds.attrs
+    when = (f"{f.times[it]:%d/%m/%Y %H:%M} UTC" if f.times is not None and not f.fixed else "campo fixo")
+    lev = f"nível {f.levels[iz]:g} {f.level_units}".strip() if f.has_z else ""
+    model = " ".join(str(a.get(k, "")) for k in ("source_id", "experiment_id") if a.get(k))
+    run = str(a.get("variant_label", ""))
+    return when, lev, model, run
+
+
+def _lon_label(x, _=None) -> str:
+    x = (x + 180) % 360 - 180  # 200 -> -160 (caixas que cruzam a linha de data)
+    x = round(x, 6) + 0.0
+    return f"{abs(x):g}°{'W' if x < 0 else 'E' if 0 < x < 180 else ''}"
+
+
+def to_png(f: Field, base: str, undef: float | None = None) -> list[str]:
+    """Um mapa PNG por tempo e nível, com título, escala de cores e contornos."""
+    _, plt = _mpl()
+    if f.lat.size < 2 or f.lon.size < 2:
+        raise ConvertError("png: o recorte tem um ponto só; use csv ou txt (ou uma área com --bbox)")
+    cmap, div, zero = _style(f)
+    lon_e, lat_e = _edges(f.lon), _edges(f.lat)
+    lon0, lon1, lat0, lat1 = lon_e.min(), lon_e.max(), lat_e.min(), lat_e.max()
+    aspect = 1 / max(np.cos(np.deg2rad((lat0 + lat1) / 2)), 0.2)
+    w_in = 8.0
+    h_map = w_in * 0.78 * (lat1 - lat0) * aspect / max(lon1 - lon0, 1e-6)
+    h_in = float(np.clip(h_map + 1.9, 4.0, 11.0))
+    units = f" [{f.units}]" if f.units else ""
+    out = []
+    for iz in range(f.nz):
+        vmin, vmax = _vrange(f, iz, div, zero)
+        for it in range(f.nt):
+            when, lev, model, run = _title_parts(f, it, iz)
+            fig, ax = plt.subplots(figsize=(w_in, h_in), dpi=120)
+            grid = np.ma.masked_invalid(f.data[it, iz])
+            m = ax.pcolormesh(lon_e, lat_e, grid, cmap=cmap, vmin=vmin, vmax=vmax,
+                              shading="flat", zorder=1, rasterized=True)
+            _draw_contours(ax, lon0, lon1)
+            ax.set_xlim(lon0, lon1)
+            ax.set_ylim(lat0, lat1)
+            ax.set_aspect(aspect)
+            ax.set_facecolor("#e6e6e6")  # valor ausente (ex.: terra numa variável de oceano)
+            ax.xaxis.set_major_formatter(_lon_label)
+            ax.yaxis.set_major_formatter(lambda y, _: f"{abs(y):g}°{'S' if y < 0 else 'N' if y > 0 else ''}")
+            ax.tick_params(labelsize=8)
+            ax.grid(color="white", lw=0.4, alpha=0.6, zorder=2)
+            ax.set_title(f"{f.long_name}{units}", fontsize=11, loc="left", pad=18)
+            ax.text(0, 1.012, "   ".join(x for x in (when, lev) if x), transform=ax.transAxes,
+                    fontsize=9, va="bottom")
+            ax.text(1, 1.012, model, transform=ax.transAxes, fontsize=8, ha="right", va="bottom",
+                    color="#555555")
+            cb = fig.colorbar(m, ax=ax, orientation="horizontal", fraction=0.045, pad=0.07,
+                              extend="max" if zero else "both")
+            cb.set_label(f"{f.name}{units}", fontsize=8)
+            cb.ax.tick_params(labelsize=8)
+            fig.text(0.01, 0.005, f"SisMOM/CPTEC-INPE  {run}  {grid_info(f)['origem']}",
+                     fontsize=6, color="#777777", va="bottom")
+            path = base + _slice_suffix(f, it, iz) + ".png"
+            fig.savefig(path, bbox_inches="tight", dpi=120)
+            plt.close(fig)
+            out.append(path)
+    return out
+
+
+def to_pnggeo(f: Field, base: str, undef: float | None = None) -> list[str]:
+    """PNG georreferenciado (RGBA, um pixel por ponto de grade, ausente transparente)
+    + world file .pgw + .prj, um por tempo e nível, e uma legenda por nível."""
+    matplotlib, plt = _mpl()
+    data, lat, lon, dx, dy = _regular_grid(f, "pnggeo")
+    cmap_name, div, zero = _style(f)
+    cmap = matplotlib.colormaps[cmap_name]
+    units = f" [{f.units}]" if f.units else ""
+    out = []
+    for iz in range(f.nz):
+        vmin, vmax = _vrange(f, iz, div, zero)
+        norm = matplotlib.colors.Normalize(vmin, vmax, clip=True)
+        lev_sfx = f"_{f.level_label(iz)}" if f.has_z else ""
+        # legenda (escala de cores) do nível
+        fig = plt.figure(figsize=(4.2, 0.9), dpi=120)
+        cax = fig.add_axes([0.05, 0.55, 0.9, 0.25])
+        cb = matplotlib.colorbar.ColorbarBase(cax, cmap=cmap, norm=norm, orientation="horizontal",
+                                              extend="max" if zero else "both")
+        cb.set_label(f"{f.name}{units}" + (f"  {f.levels[iz]:g} {f.level_units}" if f.has_z else ""),
+                     fontsize=8)
+        cb.ax.tick_params(labelsize=7)
+        leg = f"{base}{lev_sfx}_legenda.png"
+        fig.savefig(leg, dpi=120, transparent=True)
+        plt.close(fig)
+        out.append(leg)
+        for it in range(f.nt):
+            grid = data[it, iz][::-1]  # norte em cima
+            rgba = (cmap(norm(np.nan_to_num(grid))) * 255).astype("uint8")
+            rgba[..., 3] = np.where(np.isfinite(grid), 255, 0)
+            path = base + _slice_suffix(f, it, iz) + "_geo.png"
+            plt.imsave(path, rgba)
+            with open(path[:-4] + ".pgw", "w") as fh:  # centro do pixel superior esquerdo
+                fh.write(f"{dx:.10f}\n0\n0\n{-dy:.10f}\n{lon[0]:.10f}\n{lat[-1]:.10f}\n")
+            with open(path[:-4] + ".prj", "w") as fh:
+                fh.write(WGS84_WKT)
+            with open(path + ".aux.xml", "w") as fh:  # o GDAL/QGIS lê o CRS daqui
+                fh.write(f"<PAMDataset><SRS>{WGS84_WKT}</SRS></PAMDataset>\n")
+            out += [path, path[:-4] + ".pgw", path[:-4] + ".prj", path + ".aux.xml"]
+    return out
+
+
 WRITERS = {"grads": to_grads, "bin": to_bin, "tif": to_tif, "cog": to_cog, "asc": to_asc,
-           "txt": to_txt, "csv": to_csv, "geojson": to_geojson, "xml": to_xml, "wms": to_wms}
+           "txt": to_txt, "csv": to_csv, "geojson": to_geojson, "xml": to_xml, "wms": to_wms,
+           "png": to_png, "pnggeo": to_pnggeo}
 
 
 def convert(nc_path: str, formats, out_dir: str | None = None, var: str | None = None,
@@ -2264,7 +2460,8 @@ def interactive(sources, a):
     print("\nFormatos de saída: nc (NetCDF), grads (.ctl+.bin), bin (binário bruto), "
           "tif (GeoTIFF), cog (Cloud Optimized GeoTIFF), asc (ASCII Grid p/ GIS),\n"
           "  txt (ASCII c/ cabeçalho completo), csv, geojson, xml (metadados ISO 19139),\n"
-          "  wms (pasta pronta p/ MapServer/GeoServer). tif, cog, asc, xml e wms geram uma imagem por tempo e nível")
+          "  wms (pasta pronta p/ MapServer/GeoServer), png (mapa com título e escala), pnggeo (PNG georreferenciado).\n"
+          "  tif, cog, asc, xml, wms, png e pnggeo geram uma imagem por tempo e nível")
     while True:
         fm = _ask("Formato(s), separados por espaço", "nc").replace(",", " ").split()
         bad = [x for x in fm if x not in FORMATS]
@@ -2300,11 +2497,12 @@ def main(argv=None):
                    help="todos os níveis entre MIN e MAX (ex.: profundidade 0 100)")
     p.add_argument("-o", "--output", default=".",
                    help="pasta de saída, ou nome do arquivo quando há uma variável; a extensão "
-                        "(.nc .ctl .bin .tif .asc .txt .csv .geojson) define o formato se -f não for dado")
+                        "(.nc .ctl .bin .tif .asc .txt .csv .geojson .png) define o formato se -f não for dado")
     p.add_argument("-f", "--format", nargs="+", metavar="FMT",
                    choices=list(FORMATS),
                    help="formato(s) de saída: nc (padrão), grads, bin, tif, cog, asc, txt, csv, geojson, "
-                        "xml, wms. tif/cog/asc/xml/wms geram uma imagem por tempo e nível. "
+                        "xml, wms, png, pnggeo. tif/cog/asc/xml/wms/png/pnggeo geram uma imagem por "
+                        "tempo e nível. "
                         "Sem 'nc' na lista, só os formatos pedidos ficam na pasta")
     p.add_argument("--undef", type=float, help="valor de dado ausente nos formatos convertidos")
     p.add_argument("--csv-sem-cabecalho", action="store_true",
@@ -2390,7 +2588,8 @@ def main(argv=None):
         q.lat_min = q.lat_max = a.point[1]
 
     ext_fmt = {".nc": "nc", ".ctl": "grads", ".bin": "bin", ".tif": "tif", ".tiff": "tif",
-               ".asc": "asc", ".txt": "txt", ".csv": "csv", ".geojson": "geojson", ".json": "geojson"}
+               ".asc": "asc", ".txt": "txt", ".csv": "csv", ".geojson": "geojson", ".json": "geojson",
+               ".png": "png"}
     out_ext = os.path.splitext(a.output)[1].lower()
     single_file = len(a.var) == 1 and out_ext in ext_fmt
     if single_file and not a.format:
