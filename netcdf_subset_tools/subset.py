@@ -2578,8 +2578,19 @@ def _time_blocks(parts, nt_block: int):
         yield out
 
 
+def _convert_into(path, formats, out_dir, organized: bool, **kw) -> list[str]:
+    """convert() gravando cada formato na sua subpasta (out_dir/cog, out_dir/png...) quando
+    organized, ou tudo em out_dir."""
+    if not organized:
+        return convert(path, formats, out_dir, **kw)
+    out = []
+    for fmt in formats:
+        out += convert(path, [fmt], os.path.join(out_dir, fmt), **kw)
+    return out
+
+
 def _stream_convert(parts, meta0, formats, out_dir, tmpdir, name, a, source, run, log,
-                    raw: int, nt_total: int):
+                    raw: int, nt_total: int, organized: bool = False):
     """Recorte em fluxo: baixa um bloco de tempos para um NetCDF temporário e, enquanto o
     bloco seguinte é baixado, converte o anterior (tif/cog/png...) numa outra thread e o
     apaga. A memória e o disco temporário ficam limitados a uns dois blocos."""
@@ -2599,8 +2610,8 @@ def _stream_convert(parts, meta0, formats, out_dir, tmpdir, name, a, source, run
         try:
             with warnings.catch_warnings(record=True) as ws:
                 warnings.simplefilter("always")
-                res = convert(path, formats, out_dir, undef=a.undef, base_name=name,
-                              color_ranges=ranges)
+                res = _convert_into(path, formats, out_dir, organized, undef=a.undef,
+                                    base_name=name, color_ranges=ranges)
             for w in {str(w.message) for w in ws}:
                 log(f"  aviso: {w}")
             return res
@@ -2698,7 +2709,8 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
         os.makedirs(out_dir, exist_ok=True)
         name = os.path.basename(stem)
     else:
-        out_dir = out_dir_or_file
+        # organização padrão: <saída>/<rodada>/<formato>/ (--flat grava tudo direto na saída)
+        out_dir = out_dir_or_file if getattr(a, "flat", False) else os.path.join(out_dir_or_file, run)
         name = f"{source.name}_{var}_{files[0].table}_{run}"
         if q.lat_min is not None or q.lon_min is not None:
             fmt = lambda x: "" if x is None else f"{x:g}"
@@ -2714,14 +2726,19 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     keep_nc = "nc" in formats
     # sem "nc" pedido, o NetCDF é só intermediário: vai para uma pasta temporária
     import tempfile
+    organized = not single_file and not getattr(a, "flat", False)
+    os.makedirs(out_dir, exist_ok=True)
+    nc_dir = os.path.join(out_dir, "nc") if organized else out_dir
+    if keep_nc:
+        os.makedirs(nc_dir, exist_ok=True)
     tmpdir = None if keep_nc else tempfile.mkdtemp(prefix="sismom_", dir=out_dir)
-    out = os.path.join(out_dir if keep_nc else tmpdir, name + ".nc")
+    out = os.path.join(nc_dir if keep_nc else tmpdir, name + ".nc")
     t = time.time()
     nt_total = shape.get(meta0.axes.get("T"), 1) if "T" in meta0.axes else 1
     if streaming:
         try:
             made = _stream_convert(parts, meta0, extra, out_dir, tmpdir, name, a, source, run,
-                                   log, raw, nt_total)
+                                   log, raw, nt_total, organized)
         finally:
             import shutil
             shutil.rmtree(tmpdir, ignore_errors=True)
@@ -2749,7 +2766,7 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
             try:
                 with warnings.catch_warnings(record=True) as ws:
                     warnings.simplefilter("always")
-                    made = convert(out, extra, out_dir, undef=a.undef)
+                    made = _convert_into(out, extra, out_dir, organized, undef=a.undef)
                 for w in ws:
                     log(f"  aviso: {w.message}")
             except ConvertError as e:
@@ -2924,7 +2941,8 @@ def main(argv=None):
     p.add_argument("--level-range", nargs=2, type=float, metavar=("MIN", "MAX"),
                    help="todos os níveis entre MIN e MAX (ex.: profundidade 0 100)")
     p.add_argument("-o", "--output", default=".",
-                   help="pasta de saída, ou nome do arquivo quando há uma variável; a extensão "
+                   help="pasta de saída (os arquivos vão para <pasta>/<rodada>/<formato>/), ou nome "
+                        "do arquivo quando há uma variável; a extensão "
                         "(.nc .ctl .bin .tif .asc .txt .csv .geojson .png) define o formato se -f não for dado")
     p.add_argument("-f", "--format", nargs="+", metavar="FMT",
                    choices=list(FORMATS),
@@ -2946,6 +2964,8 @@ def main(argv=None):
     p.add_argument("--mem-gb", type=float,
                    help="memória para os lotes de blocos, em GB (padrão: 40%% da memória livre, "
                         "ou $SISMOM_MEM_GB)")
+    p.add_argument("--flat", action="store_true",
+                   help="grava tudo direto na pasta do -o (por padrão: <saída>/<rodada>/<formato>/)")
     p.add_argument("--no-stream", action="store_true",
                    help="baixa o recorte inteiro antes de converter (por padrão, tif/cog/png/pnggeo/asc/xml "
                         "de recortes grandes são gerados por blocos de tempo enquanto o resto baixa)")

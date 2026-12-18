@@ -3,6 +3,11 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.14 (18/12/2026)
+
+- Saída organizada por data da condição inicial e por formato: com `-o pasta/`, os arquivos vão para `pasta/<rodada>/<formato>/` (ex.: `saida/2026121800/nc/`, `saida/2026121800/png/`). `--flat` mantém o comportamento anterior. `-o arquivo.ext` (uma variável) não muda.
+- Roteiros de exemplos e manual com os novos caminhos.
+
 ## v1.13 (18/12/2026)
 
 - Correção: recortes grandes (ex.: Eta `ta` com o domínio inteiro, 121 tempos e 22 níveis, uns 20 GB descomprimidos) eram mortos por falta de memória (`Killed`) depois do download. A verificação de "todos os valores ausentes" lia o recorte inteiro, e as conversões carregavam tudo na memória. Agora as duas leem um tempo/nível por vez.

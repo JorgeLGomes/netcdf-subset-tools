@@ -74,9 +74,9 @@ $SUBSET -s eta -r 2026121500 -v tas pr --bbox -48 -25 -44 -21 --start 2026-12-15
 
 # ---------- Conversão de NetCDF existentes (sismom_convert.py)
 echo "== k01: Converter um NetCDF que já existe para COG e XML"
-$CONVERT saida/eta/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc --to cog xml -o saida/convertidos
+$CONVERT saida/eta/2026121500/nc/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc --to cog xml -o saida/convertidos
 
 echo "== k02: Converter vários NetCDF para GrADS, com outro undef"
-$CONVERT saida/besm/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc --to grads --undef=-9.99e8 -o saida/convertidos
+$CONVERT saida/besm/2026121500/nc/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc --to grads --undef=-9.99e8 -o saida/convertidos
 
 echo "pronto: veja a pasta saida/"

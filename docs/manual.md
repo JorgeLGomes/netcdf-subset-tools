@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.13"
+date: "Dezembro de 2026 · versão 1.14"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.13"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.14"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.13-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.14-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -79,7 +79,7 @@ python -m netcdf_subset_tools --help     # o mesmo que sismom-subset
 ```
 
 ::: nota
-**Neste manual**, os exemplos usam os comandos instalados pelo pip, `sismom-subset` e `sismom-convert`. Para rodar sem instalar, na pasta do repositório, troque por `sismom-subset` e `sismom-convert` (ou `python -m netcdf_subset_tools`): as opções são as mesmas.
+**Neste manual**, os exemplos usam os comandos instalados pelo pip, `sismom-subset` e `sismom-convert`. Para rodar sem instalar, na pasta do repositório, troque por `python sismom_subset.py` e `python sismom_convert.py` (ou `python -m netcdf_subset_tools`): as opções são as mesmas.
 :::
 
 ## Sem instalar
@@ -293,7 +293,8 @@ Para ver quais níveis existem, use `--info` (uma variável) ou `--list-levels` 
 
 | Opção | Comportamento |
 |---|---|
-| `-o pasta/` (padrão: `.`) | grava um arquivo por variável, com nome automático |
+| `-o pasta/` (padrão: `.`) | grava um arquivo por variável e formato, com nome automático, em `pasta/<rodada>/<formato>/` (veja abaixo) |
+| `--flat` | grava tudo direto em `pasta/`, sem as subpastas de rodada e formato (como até a versão 1.13) |
 | `-o arquivo.nc` | nome exato (só quando o comando tem uma variável) |
 | `-o arquivo.tif` / `.ctl` / `.csv` / `.geojson` ... | com uma variável, a extensão do `-o` já escolhe o formato de saída |
 | `-f` / `--format nc grads bin tif cog asc txt csv geojson xml wms png pnggeo` | um ou mais formatos (padrão `nc`). Sem `nc` na lista, o NetCDF intermediário é apagado e só ficam os formatos pedidos. `tif`, `cog`, `asc`, `xml`, `wms`, `png` e `pnggeo` geram **uma imagem por tempo e nível** |
@@ -303,6 +304,20 @@ Para ver quais níveis existem, use `--info` (uma variável) ou `--list-levels` 
 
 O nome automático segue o padrão
 `fonte_variável_tabela_rodada_latS_N_lonW_E_início-fim.nc`; os outros formatos usam o mesmo nome com a extensão deles (veja [Conversão de formatos](#conversão-de-formatos-binário-e-gis)).
+
+Desde a versão 1.14, a saída de `-o pasta/` é organizada por **data da condição inicial (rodada)** e por **formato**:
+
+```text
+saida/
+└── 2026121800/          rodada (AAAAMMDDHH da condição inicial)
+    ├── nc/              eta_ta_6hrPlevPt_2026121800_....nc
+    ├── grads/           .ctl + .bin
+    ├── cog/             um _cog.tif por tempo e nível
+    ├── png/             um mapa por tempo e nível
+    └── csv/ ...         uma subpasta para cada formato pedido com -f
+```
+
+As subpastas têm o nome do formato (`nc`, `grads`, `bin`, `tif`, `cog`, `asc`, `txt`, `csv`, `geojson`, `xml`, `wms`, `png`, `pnggeo`) e só são criadas para os formatos pedidos. Rodadas diferentes ficam em pastas diferentes. Para separar também as fontes, indique-as no `-o` (`-o saida/eta`, `-o saida/besm`), como no [roteiro de exemplos](#roteiro-de-exemplos-de-extração-e-conversão). Com `-o arquivo.tif` (uma variável), o nome e o lugar são exatamente os indicados, sem subpastas.
 
 # Exemplos
 
@@ -314,7 +329,7 @@ $ sismom-subset -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 \
 fonte eta, rodada 2026121500
 [eta/tas:1hr] 1 arquivo(s); lendo metadados
   recorte {'time': 9, 'lat': 40, 'lon': 40}: 36 MB a ler do servidor
-  salvo em saida/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc (0.06 MB, 3 s)
+  salvo em saida/2026121500/nc/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc (0.06 MB, 3 s)
 ```
 
 ## Eta: vento e geopotencial em 850 e 500 hPa
@@ -339,10 +354,10 @@ $ sismom-subset -s besm-atmos -r 2026121500 --var ta:day pr:day \
 fonte besm-atmos, rodada 2026121500
 [besm-atmos/ta:day] 1 arquivo(s); lendo metadados
   recorte {'time': 31, 'lev': 2, 'lat': 26, 'lon': 27}: 4 MB a ler do servidor
-  salvo em saida/besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2027011500.nc
+  salvo em saida/2026121500/nc/besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2027011500.nc
 [besm-atmos/pr:day] 1 arquivo(s); lendo metadados
   recorte {'time': 31, 'lat': 26, 'lon': 27}: 2 MB a ler do servidor
-  salvo em saida/besm-atmos_pr_day_2026121500_lat-40_10_lon-80_-30_2026121600-2027011500.nc
+  salvo em saida/2026121500/nc/besm-atmos_pr_day_2026121500_lat-40_10_lon-80_-30_2026121600-2027011500.nc
 ```
 
 ## BESM oceano: temperatura até 100 m de profundidade
@@ -352,7 +367,7 @@ $ sismom-subset -s besm-ocean -r 2026121500 --var thetao \
       --bbox -50 -30 -30 -10 --level-range 0 100 --start 2026-12-15 --end 2026-12-18 -o saida/
 [besm-ocean/thetao:Oday] 1 arquivo(s); lendo metadados
   recorte {'time': 3, 'z_l': 10, 'yh': 40, 'xh': 20}: 8 MB a ler do servidor
-  salvo em saida/besm-ocean_thetao_Oday_2026121500_lat-30_-10_lon-50_-30_2026121512-2026121712.nc
+  salvo em saida/2026121500/nc/besm-ocean_thetao_Oday_2026121500_lat-30_-10_lon-50_-30_2026121512-2026121712.nc
 ```
 
 ## BESM oceano: região que cruza a linha de data (Pacífico equatorial)
@@ -492,7 +507,7 @@ No modo interativo, o script pergunta os formatos depois dos níveis (o padrão 
 
 ```bash
 sismom-convert recorte.nc --to grads tif csv
-sismom-convert saida/*.nc --to tif -o gis/
+sismom-convert saida/2026121500/nc/*.nc --to tif -o gis/
 sismom-convert recorte.nc --to grads --undef=-9.99e8
 ```
 
@@ -686,7 +701,7 @@ As conversões foram conferidas com ferramentas independentes em recortes das qu
 
 # Roteiro de exemplos de extração e conversão
 
-Os comandos abaixo também estão prontos para rodar em `exemplos.sh` (Linux e macOS) e `exemplos.bat` (Windows). Todos usam a rodada `2026121500` e gravam em `saida/`. Eles foram executados em 18/12/2026; o tempo indicado inclui a leitura do servidor com o cache vazio.
+Os comandos abaixo também estão prontos para rodar em `exemplos.sh` (Linux e macOS) e `exemplos.bat` (Windows). Todos usam a rodada `2026121500` e gravam em `saida/` (por fonte), com os arquivos em `saida/<fonte>/2026121500/<formato>/`, exceto quando o `-o` dá o nome do arquivo. Eles foram executados em 18/12/2026; o tempo indicado inclui a leitura do servidor com o cache vazio.
 
 ::: dica
 Para rodar só um exemplo, copie a linha correspondente. Os roteiros usam os comandos `sismom-subset` e `sismom-convert` quando o pacote está instalado e, se não estiver, `python sismom_subset.py` e `python sismom_convert.py` da pasta do repositório.
@@ -991,7 +1006,7 @@ eta_pr_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121502.bin
 O sismom-convert aceita qualquer NetCDF CF em grade lat/lon, inclusive recortes antigos.
 
 ```bash
-sismom-convert saida/eta/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc --to cog xml -o saida/convertidos
+sismom-convert saida/eta/2026121500/nc/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc --to cog xml -o saida/convertidos
 ```
 
 Gera (1 s):
@@ -1008,7 +1023,7 @@ eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600_2026121502_co
 Aceita vários arquivos (curinga no Linux).
 
 ```bash
-sismom-convert saida/besm/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc --to grads --undef=-9.99e8 -o saida/convertidos
+sismom-convert saida/besm/2026121500/nc/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc --to grads --undef=-9.99e8 -o saida/convertidos
 ```
 
 Gera (0 s):
