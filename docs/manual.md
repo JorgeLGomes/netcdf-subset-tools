@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.15"
+date: "Dezembro de 2026 · versão 1.16"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.15"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.16"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.15-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.16-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -720,14 +720,37 @@ O formato `xml`, e a pasta `metadados/` do pacote `wms`, trazem um arquivo ISO 1
 O formato `png` gera um mapa por tempo e nível, pronto para relatórios e apresentações:
 
 - **título** com o nome longo e a unidade, a data/hora em UTC, o nível e o modelo;
-- **escala de cores** escolhida pelo tipo de variável: tons de azul a partir de zero para chuva, azul-vermelho para temperatura, divergente centrada em zero para vento e `viridis` para o resto;
-- **faixa de cores igual para todos os tempos de um mesmo nível** (percentis 2 a 98), para que a sequência de mapas possa ser comparada; o valor ausente (por exemplo, terra numa variável de oceano) aparece em cinza;
+- **escala de cores das figuras operacionais do SisMOM** (as publicadas em `sismom_fig/sismom_oper` no FTP do CPTEC), com os mesmos níveis, as mesmas cores e as mesmas unidades, para as variáveis que têm figura operacional (tabela abaixo);
+- para as outras variáveis, **escala automática** pelo tipo de variável (tons de azul a partir de zero para chuva, azul-vermelho para temperatura, divergente centrada em zero para vento e `viridis` para o resto), **igual para todos os tempos de um mesmo nível** (percentis 2 a 98), para que a sequência de mapas possa ser comparada. Nessas, o valor ausente (por exemplo, terra numa variável de oceano) aparece em cinza;
 - **costa, países e estados do Brasil** (Natural Earth 1:50 m, no arquivo `contornos.json.gz` ao lado do script), inclusive em caixas que cruzam a linha de data;
 - a grade original é desenhada sem interpolação, inclusive a gaussiana do BESM.
 
 O `pnggeo` serve para outro uso: é uma imagem "crua", com um pixel por ponto de grade e o norte em cima, acompanhada do *world file* `.pgw`, do `.prj` e de um `.aux.xml` com o CRS. O QGIS e o GDAL a abrem já posicionada em EPSG:4326. Num mapa web, ela pode ser usada como *image overlay* (por exemplo, `L.imageOverlay` no Leaflet) com os limites do `.pgw`. A `_legenda.png` de cada nível traz a escala de cores.
 
 Num recorte de um ponto só (`--point`), não há mapa a desenhar: use `csv` ou `txt`.
+
+### Escalas das figuras operacionais
+
+Desde a versão 1.16, os `png` e `pnggeo` usam as escalas de cores das figuras operacionais do SisMOM. Os níveis e as cores foram tirados das barras de cores dessas figuras, e os mapas são convertidos para as unidades delas (só na imagem: os outros formatos guardam os valores do arquivo). Abaixo do primeiro nível e acima do último valem as cores dos triângulos da barra.
+
+| Fonte | Variável | Unidade no mapa | Níveis |
+|---|---|---|---|
+| `eta` | `pr` (1hr) | mm/h (m × 1000) | 0,2, 1 a 14 |
+| qualquer | `pr` acumulado (`--acumular`) | mm | 1, 2, 4 ... 100, 150 (a escala da precipitação de 24 h do Eta) |
+| `eta` | `psl` | hPa | 980 a 1036, de 4 em 4 |
+| `eta` | `tas` | °C (K − 273,15) | −8 a 40, de 2 em 2 |
+| `eta` | `sfcWind` | m/s | 0 a 20, de 2 em 2 |
+| `besm-atmos` | `huss` (day) | g/kg (kg/kg × 1000) | 1 a 16, 18 a 28 |
+| `besm-atmos` | `pr` (day) | mm/dia | 0,5, 1, 2 a 42 |
+| `besm-atmos` | `tas` (day) | °C | −8 a 34, de 2 em 2 |
+| `besm-ocean`, `mom-regional` | `so`, `sos` | psu | 30 a 40, de 0,5 em 0,5 |
+| `besm-ocean` | `thetao`, `tos` | °C | −5 a 33, de 1 em 1 |
+| `mom-regional` | `thetao`, `tos` | °C | 17 a 29, de 0,5 em 0,5 |
+| `besm-ocean` | `pr` (Oday) | mm/dia (kg m⁻² s⁻¹ × 86400) | a mesma do `pr` do BESM atmosfera |
+
+As figuras de vento e corrente do SisMOM (`uvas`, `uva850`, `uvo`) são de velocidade, com vetores ou linhas de corrente; as componentes `ua`, `va`, `uo` e `vo` dos recortes continuam com a escala automática, divergente. As escalas ficam em `netcdf_subset_tools/paletas.py`, que também traz as de vento a 10 m do BESM, saldo de radiação, vento em 850 hPa e velocidade da corrente, prontas para quando essas variáveis forem recortadas.
+
+`--paleta auto` (no `sismom-subset` e no `sismom-convert`) volta à escala automática, ajustada aos valores do recorte, o que pode ser melhor para ver detalhes de uma área pequena.
 
 ## Detalhes e limitações
 

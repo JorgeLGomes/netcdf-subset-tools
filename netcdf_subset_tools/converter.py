@@ -56,12 +56,16 @@ def main(argv=None):
     p.add_argument("--var", help="variável a converter (padrão: a principal)")
     p.add_argument("--undef", type=float,
                    help="valor para dado ausente (padrão: _FillValue no binário, -9999 nos rasters e no txt, vazio no CSV)")
+    p.add_argument("--paleta", choices=["operacional", "auto"], default="operacional",
+                   help="cores dos PNG: as das figuras operacionais do SisMOM, quando a variável tem uma "
+                        "(padrão), ou escala automática pelos valores do recorte")
     p.add_argument("--csv-sem-cabecalho", action="store_true",
                    help="CSV só com a linha de colunas (sem as linhas '#' da grade)")
     a = p.parse_args(argv)
     if not a.to and not a.acumular:
         p.error("informe --to (e/ou --acumular)")
     _subset.CSV_HEADER = not a.csv_sem_cabecalho
+    _subset.PALETAS_OPERACIONAIS = a.paleta == "operacional"
     warnings.formatwarning = lambda msg, *args, **kw: f"aviso: {msg}\n"
     rc = 0
     for path in a.files:

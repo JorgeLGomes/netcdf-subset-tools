@@ -93,7 +93,7 @@ code span.wa { color: #8f5902; font-weight: bold; font-style: italic; }
 <h1 class="title">sismom-subset — Manual de uso</h1>
 <p class="subtitle">Recorte por área, período e nível dos NetCDF do
 SisMOM (CPTEC/INPE)</p>
-<p class="date">Dezembro de 2026 · versão 1.15</p>
+<p class="date">Dezembro de 2026 · versão 1.16</p>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -290,9 +290,9 @@ NetCDF que já existem). Direto do GitHub:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># a versão estável mais recente (tag stable, recomendada)</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable&quot;</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># uma versão específica (tag do GitHub)</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.15&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.16&quot;</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># o .whl anexado à release no GitHub</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.15-py3-none-any.whl[all]&quot;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.16-py3-none-any.whl[all]&quot;</span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># a partir de um clone do repositório (-e para editar o código)</span></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> <span class="st">&quot;.[all]&quot;</span></span></code></pre></div>
 <p>Depois de instalar, os comandos ficam disponíveis em qualquer
@@ -1384,14 +1384,17 @@ para relatórios e apresentações:</p>
 <ul>
 <li><strong>título</strong> com o nome longo e a unidade, a data/hora em
 UTC, o nível e o modelo;</li>
-<li><strong>escala de cores</strong> escolhida pelo tipo de variável:
-tons de azul a partir de zero para chuva, azul-vermelho para
-temperatura, divergente centrada em zero para vento e
-<code>viridis</code> para o resto;</li>
-<li><strong>faixa de cores igual para todos os tempos de um mesmo
-nível</strong> (percentis 2 a 98), para que a sequência de mapas possa
-ser comparada; o valor ausente (por exemplo, terra numa variável de
-oceano) aparece em cinza;</li>
+<li><strong>escala de cores das figuras operacionais do SisMOM</strong>
+(as publicadas em <code>sismom_fig/sismom_oper</code> no FTP do CPTEC),
+com os mesmos níveis, as mesmas cores e as mesmas unidades, para as
+variáveis que têm figura operacional (tabela abaixo);</li>
+<li>para as outras variáveis, <strong>escala automática</strong> pelo
+tipo de variável (tons de azul a partir de zero para chuva,
+azul-vermelho para temperatura, divergente centrada em zero para vento e
+<code>viridis</code> para o resto), <strong>igual para todos os tempos
+de um mesmo nível</strong> (percentis 2 a 98), para que a sequência de
+mapas possa ser comparada. Nessas, o valor ausente (por exemplo, terra
+numa variável de oceano) aparece em cinza;</li>
 <li><strong>costa, países e estados do Brasil</strong> (Natural Earth
 1:50 m, no arquivo <code>contornos.json.gz</code> ao lado do script),
 inclusive em caixas que cruzam a linha de data;</li>
@@ -1408,6 +1411,116 @@ os limites do <code>.pgw</code>. A <code>_legenda.png</code> de cada
 nível traz a escala de cores.</p>
 <p>Num recorte de um ponto só (<code>--point</code>), não há mapa a
 desenhar: use <code>csv</code> ou <code>txt</code>.</p>
+<h3 data-number="8.8.1" id="escalas-das-figuras-operacionais"><span class="header-section-number">8.8.1</span> Escalas das figuras
+operacionais</h3>
+<p>Desde a versão 1.16, os <code>png</code> e <code>pnggeo</code> usam
+as escalas de cores das figuras operacionais do SisMOM. Os níveis e as
+cores foram tirados das barras de cores dessas figuras, e os mapas são
+convertidos para as unidades delas (só na imagem: os outros formatos
+guardam os valores do arquivo). Abaixo do primeiro nível e acima do
+último valem as cores dos triângulos da barra.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Fonte</th>
+<th>Variável</th>
+<th>Unidade no mapa</th>
+<th>Níveis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>eta</code></td>
+<td><code>pr</code> (1hr)</td>
+<td>mm/h (m × 1000)</td>
+<td>0,2, 1 a 14</td>
+</tr>
+<tr>
+<td>qualquer</td>
+<td><code>pr</code> acumulado (<code>--acumular</code>)</td>
+<td>mm</td>
+<td>1, 2, 4 … 100, 150 (a escala da precipitação de 24 h do Eta)</td>
+</tr>
+<tr>
+<td><code>eta</code></td>
+<td><code>psl</code></td>
+<td>hPa</td>
+<td>980 a 1036, de 4 em 4</td>
+</tr>
+<tr>
+<td><code>eta</code></td>
+<td><code>tas</code></td>
+<td>°C (K − 273,15)</td>
+<td>−8 a 40, de 2 em 2</td>
+</tr>
+<tr>
+<td><code>eta</code></td>
+<td><code>sfcWind</code></td>
+<td>m/s</td>
+<td>0 a 20, de 2 em 2</td>
+</tr>
+<tr>
+<td><code>besm-atmos</code></td>
+<td><code>huss</code> (day)</td>
+<td>g/kg (kg/kg × 1000)</td>
+<td>1 a 16, 18 a 28</td>
+</tr>
+<tr>
+<td><code>besm-atmos</code></td>
+<td><code>pr</code> (day)</td>
+<td>mm/dia</td>
+<td>0,5, 1, 2 a 42</td>
+</tr>
+<tr>
+<td><code>besm-atmos</code></td>
+<td><code>tas</code> (day)</td>
+<td>°C</td>
+<td>−8 a 34, de 2 em 2</td>
+</tr>
+<tr>
+<td><code>besm-ocean</code>, <code>mom-regional</code></td>
+<td><code>so</code>, <code>sos</code></td>
+<td>psu</td>
+<td>30 a 40, de 0,5 em 0,5</td>
+</tr>
+<tr>
+<td><code>besm-ocean</code></td>
+<td><code>thetao</code>, <code>tos</code></td>
+<td>°C</td>
+<td>−5 a 33, de 1 em 1</td>
+</tr>
+<tr>
+<td><code>mom-regional</code></td>
+<td><code>thetao</code>, <code>tos</code></td>
+<td>°C</td>
+<td>17 a 29, de 0,5 em 0,5</td>
+</tr>
+<tr>
+<td><code>besm-ocean</code></td>
+<td><code>pr</code> (Oday)</td>
+<td>mm/dia (kg m⁻² s⁻¹ × 86400)</td>
+<td>a mesma do <code>pr</code> do BESM atmosfera</td>
+</tr>
+</tbody>
+</table>
+<p>As figuras de vento e corrente do SisMOM (<code>uvas</code>,
+<code>uva850</code>, <code>uvo</code>) são de velocidade, com vetores ou
+linhas de corrente; as componentes <code>ua</code>, <code>va</code>,
+<code>uo</code> e <code>vo</code> dos recortes continuam com a escala
+automática, divergente. As escalas ficam em
+<code>netcdf_subset_tools/paletas.py</code>, que também traz as de vento
+a 10 m do BESM, saldo de radiação, vento em 850 hPa e velocidade da
+corrente, prontas para quando essas variáveis forem recortadas.</p>
+<p><code>--paleta auto</code> (no <code>sismom-subset</code> e no
+<code>sismom-convert</code>) volta à escala automática, ajustada aos
+valores do recorte, o que pode ser melhor para ver detalhes de uma área
+pequena.</p>
 <h2 data-number="8.9" id="detalhes-e-limitações"><span class="header-section-number">8.9</span> Detalhes e limitações</h2>
 <ul>
 <li><strong>Grade regular nos rasters:</strong> GeoTIFF e ASCII Grid

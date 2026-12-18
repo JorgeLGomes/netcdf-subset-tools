@@ -57,6 +57,8 @@ from datetime import datetime, timezone
 from itertools import product
 
 import fsspec
+
+from . import paletas
 import h5py
 import numpy as np
 import pandas as pd
@@ -2247,12 +2249,40 @@ def _lon_label(x, _=None) -> str:
     return f"{abs(x):g}°{'W' if x < 0 else 'E' if 0 < x < 180 else ''}"
 
 
+PALETAS_OPERACIONAIS = True  # --paleta auto desliga: escala automática (percentis)
+
+
+def _escala(f: Field):
+    """Escala das figuras operacionais do SisMOM para o campo, se houver (paletas.py)."""
+    return paletas.escolher(f) if PALETAS_OPERACIONAIS else None
+
+
+def _ticks(e) -> list:
+    """Rótulos da barra: todos os níveis, ou um sim, um não quando são muitos."""
+    n = list(e.niveis)
+    inteiros = [x for x in n if float(x).is_integer()]
+    if len(n) > 16 and len(inteiros) < len(n) and len(inteiros) >= 6:
+        return inteiros  # escala de meio em meio (ex.: salinidade): só os inteiros, como nas figuras
+    if len(n) > 26 or sum(len(f"{x:g}") + 1 for x in n) > 60:
+        return n[::2]  # muitos rótulos ou compridos (ex.: 980 a 1036 hPa): um sim, um não
+    return n
+
+
+def _tick_size(e) -> float:
+    """Fonte dos rótulos da barra: menor quando são muitos ou compridos (ex.: 980 a 1036 hPa)."""
+    chars = sum(len(f"{x:g}") + 1 for x in _ticks(e))
+    return 8 if chars <= 60 else 7 if chars <= 75 else 6
+
+
 def to_png(f: Field, base: str, undef: float | None = None) -> list[str]:
     """Um mapa PNG por tempo e nível, com título, escala de cores e contornos."""
     _, plt = _mpl()
     if f.lat.size < 2 or f.lon.size < 2:
         raise ConvertError("png: o recorte tem um ponto só; use csv ou txt (ou uma área com --bbox)")
     cmap, div, zero = _style(f)
+    esc = _escala(f)
+    if esc is not None:
+        cmap, norm = paletas.cmap_norm(esc)
     lon_e, lat_e = _edges(f.lon), _edges(f.lat)
     lon0, lon1, lat0, lat1 = lon_e.min(), lon_e.max(), lat_e.min(), lat_e.max()
     aspect = 1 / max(np.cos(np.deg2rad((lat0 + lat1) / 2)), 0.2)
@@ -2260,20 +2290,27 @@ def to_png(f: Field, base: str, undef: float | None = None) -> list[str]:
     h_map = w_in * 0.78 * (lat1 - lat0) * aspect / max(lon1 - lon0, 1e-6)
     h_in = float(np.clip(h_map + 1.9, 4.0, 11.0))
     units = f" [{f.units}]" if f.units else ""
+    if esc is not None:
+        units = f" [{esc.unidade}]"
     out = []
     for iz in range(f.nz):
-        vmin, vmax = _level_range(f, iz, div, zero)
+        if esc is None:
+            vmin, vmax = _level_range(f, iz, div, zero)
+            cores = dict(cmap=cmap, vmin=vmin, vmax=vmax)
+        else:
+            cores = dict(cmap=cmap, norm=norm)
         for it in range(f.nt):
             when, lev, model, run = _title_parts(f, it, iz)
             fig, ax = plt.subplots(figsize=(w_in, h_in), dpi=120)
-            grid = np.ma.masked_invalid(f.data[it, iz])
-            m = ax.pcolormesh(lon_e, lat_e, grid, cmap=cmap, vmin=vmin, vmax=vmax,
-                              shading="flat", zorder=1, rasterized=True)
+            dado = f.data[it, iz] if esc is None else esc.converter(f.data[it, iz])
+            grid = np.ma.masked_invalid(dado)
+            m = ax.pcolormesh(lon_e, lat_e, grid, shading="flat", zorder=1, rasterized=True, **cores)
             _draw_contours(ax, lon0, lon1)
             ax.set_xlim(lon0, lon1)
             ax.set_ylim(lat0, lat1)
             ax.set_aspect(aspect)
-            ax.set_facecolor("#e6e6e6")  # valor ausente (ex.: terra numa variável de oceano)
+            # valor ausente (ex.: terra numa variável de oceano)
+            ax.set_facecolor("#e6e6e6" if esc is None else esc.fundo)
             ax.xaxis.set_major_formatter(_lon_label)
             ax.yaxis.set_major_formatter(lambda y, _: f"{abs(y):g}°{'S' if y < 0 else 'N' if y > 0 else ''}")
             ax.tick_params(labelsize=8)
@@ -2283,10 +2320,15 @@ def to_png(f: Field, base: str, undef: float | None = None) -> list[str]:
                     fontsize=9, va="bottom")
             ax.text(1, 1.012, model, transform=ax.transAxes, fontsize=8, ha="right", va="bottom",
                     color="#555555")
-            cb = fig.colorbar(m, ax=ax, orientation="horizontal", fraction=0.045, pad=0.07,
-                              extend="max" if zero else "both")
+            if esc is None:
+                cb = fig.colorbar(m, ax=ax, orientation="horizontal", fraction=0.045, pad=0.07,
+                                  extend="max" if zero else "both")
+            else:
+                cb = fig.colorbar(m, ax=ax, orientation="horizontal", fraction=0.045, pad=0.07,
+                                  extend="both", ticks=_ticks(esc), spacing="uniform", drawedges=True)
+                cb.ax.set_xticklabels([f"{x:g}" for x in _ticks(esc)])
             cb.set_label(f"{f.name}{units}", fontsize=8)
-            cb.ax.tick_params(labelsize=8)
+            cb.ax.tick_params(labelsize=8 if esc is None else _tick_size(esc))
             fig.text(0.01, 0.005, f"SisMOM/CPTEC-INPE  {run}  {grid_info(f)['origem']}",
                      fontsize=6, color="#777777", va="bottom")
             path = base + _slice_suffix(f, it, iz) + ".png"
@@ -2304,16 +2346,25 @@ def to_pnggeo(f: Field, base: str, undef: float | None = None) -> list[str]:
     cmap_name, div, zero = _style(f)
     cmap = matplotlib.colormaps[cmap_name]
     units = f" [{f.units}]" if f.units else ""
+    esc = _escala(f)
+    if esc is not None:
+        cmap, norm_esc = paletas.cmap_norm(esc)
+        units = f" [{esc.unidade}]"
     out = []
     for iz in range(f.nz):
-        vmin, vmax = _level_range(f, iz, div, zero)
-        norm = matplotlib.colors.Normalize(vmin, vmax, clip=True)
+        if esc is None:
+            vmin, vmax = _level_range(f, iz, div, zero)
+            norm = matplotlib.colors.Normalize(vmin, vmax, clip=True)
+        else:
+            norm = norm_esc
         lev_sfx = f"_{f.level_label(iz)}" if f.has_z else ""
         # legenda (escala de cores) do nível
         fig = plt.figure(figsize=(4.2, 0.9), dpi=120)
         cax = fig.add_axes([0.05, 0.55, 0.9, 0.25])
-        cb = matplotlib.colorbar.ColorbarBase(cax, cmap=cmap, norm=norm, orientation="horizontal",
-                                              extend="max" if zero else "both")
+        cb = matplotlib.colorbar.ColorbarBase(
+            cax, cmap=cmap, norm=norm, orientation="horizontal",
+            extend="both" if esc is not None else "max" if zero else "both",
+            **({} if esc is None else dict(ticks=_ticks(esc), spacing="uniform", drawedges=True)))
         cb.set_label(f"{f.name}{units}" + (f"  {f.levels[iz]:g} {f.level_units}" if f.has_z else ""),
                      fontsize=8)
         cb.ax.tick_params(labelsize=7)
@@ -2323,6 +2374,8 @@ def to_pnggeo(f: Field, base: str, undef: float | None = None) -> list[str]:
         out.append(leg)
         for it in range(f.nt):
             grid = get(it, iz)[::-1]  # norte em cima
+            if esc is not None:
+                grid = esc.converter(grid)
             rgba = (cmap(norm(np.nan_to_num(grid))) * 255).astype("uint8")
             rgba[..., 3] = np.where(np.isfinite(grid), 255, 0)
             path = base + _slice_suffix(f, it, iz) + "_geo.png"
@@ -3003,6 +3056,9 @@ def main(argv=None):
     p.add_argument("--undef", type=float, help="valor de dado ausente nos formatos convertidos")
     p.add_argument("--csv-sem-cabecalho", action="store_true",
                    help="CSV só com a linha de colunas (sem as linhas '#' da grade)")
+    p.add_argument("--paleta", choices=["operacional", "auto"], default="operacional",
+                   help="cores dos PNG: as das figuras operacionais do SisMOM, quando a variável tem uma "
+                        "(padrão), ou escala automática pelos valores do recorte")
     p.add_argument("--max-gb", type=float, default=3.0,
                    help="aborta se precisar ler mais que isso do servidor (0 = sem limite)")
     p.add_argument("--concurrency", type=int,
@@ -3042,8 +3098,9 @@ def main(argv=None):
     p.add_argument("-q", "--quiet", action="store_true")
     argv = sys.argv[1:] if argv is None else argv
     a = p.parse_args(argv)
-    global CSV_HEADER
+    global CSV_HEADER, PALETAS_OPERACIONAIS
     CSV_HEADER = not a.csv_sem_cabecalho
+    PALETAS_OPERACIONAIS = a.paleta == "operacional"
     CACHE["on"] = not a.no_cache
     CACHE["refresh"] = a.refresh_cache
     if a.clear_cache:

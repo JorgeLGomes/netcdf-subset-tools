@@ -30,14 +30,14 @@ Isso instala as dependências e cria os comandos `sismom-subset` (recorte) e `si
 pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
 ```
 
-A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.15), e é a forma recomendada para distribuir:
+A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.16), e é a forma recomendada para distribuir:
 
 ```bash
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 pip install --upgrade "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"   # atualizar
 ```
 
-Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.15`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.15-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
+Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.16`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.16-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
 
 Depois de instalar:
 
@@ -123,6 +123,7 @@ sismom-subset -s eta --var pr --bbox -50 -25 -40 -15 --acumular 24h \
 | `--short-names` | modo interativo sem nomes longos |
 | `--max-gb` | limite de leitura do servidor por variável (padrão 3 GB, comprimido; 0 = sem limite) |
 | `--acumular DURAÇÃO`, `--acum-inicio`, `--acum-passo` | soma em janelas (ex.: chuva em 24 h, nova janela a cada 6 h), em mm (veja o manual) |
+| `--paleta auto` | PNG com escala automática pelos valores do recorte (por padrão, as variáveis com figura operacional do SisMOM usam as cores e os níveis dela) |
 | `--no-stream` | baixa tudo antes de converter (por padrão, tif/cog/png/pnggeo/asc/xml de recortes grandes são gerados por blocos de tempo enquanto o resto baixa) |
 
 As coordenadas são detectadas pelos atributos CF, então funcionam tanto `lat`/`lon` quanto `yh`/`xh`/`xq` e `lev`/`z_l`. O script preserva os atributos, o `_FillValue` e o `time_bnds`. Quando um período está dividido em vários arquivos, ele junta todos no eixo do tempo.
@@ -143,7 +144,7 @@ O script só lê NetCDF4/HDF5. As rodadas antigas com outro formato (por exemplo
 
 ## Conversão de formatos
 
-A conversão está embutida no `sismom-subset`: com `-f`, a saída já sai no formato pedido (sem `nc` na lista, o NetCDF intermediário nem aparece na pasta). Com uma variável, a extensão do `-o` (`.tif`, `.csv`, `.ctl`...) já escolhe o formato. Formatos: `grads` (.ctl + .bin), `bin` (binário bruto + .json), `tif` (GeoTIFF), `cog` (Cloud Optimized GeoTIFF), `asc` (Esri ASCII Grid + `.aux.xml`), `txt` (ASCII com cabeçalho completo da grade), `csv` (grade em linhas `#` no cabeçalho; `--csv-sem-cabecalho` desliga), `geojson` (com `bbox`, `crs` e descrição da grade), `xml` (metadados ISO 19139), `wms`, `png` (mapa com título, escala de cores, costa, países e estados) e `pnggeo` (PNG georreferenciado com `.pgw`/`.prj` para GIS e mapas web).
+A conversão está embutida no `sismom-subset`: com `-f`, a saída já sai no formato pedido (sem `nc` na lista, o NetCDF intermediário nem aparece na pasta). Com uma variável, a extensão do `-o` (`.tif`, `.csv`, `.ctl`...) já escolhe o formato. Formatos: `grads` (.ctl + .bin), `bin` (binário bruto + .json), `tif` (GeoTIFF), `cog` (Cloud Optimized GeoTIFF), `asc` (Esri ASCII Grid + `.aux.xml`), `txt` (ASCII com cabeçalho completo da grade), `csv` (grade em linhas `#` no cabeçalho; `--csv-sem-cabecalho` desliga), `geojson` (com `bbox`, `crs` e descrição da grade), `xml` (metadados ISO 19139), `wms`, `png` (mapa com título, escala de cores das figuras operacionais do SisMOM, costa, países e estados) e `pnggeo` (PNG georreferenciado com `.pgw`/`.prj` para GIS e mapas web).
 
 `tif`, `cog`, `asc`, `xml`, `wms`, `png` e `pnggeo` geram **uma imagem por tempo e nível** (`..._2026121600_850.tif`).
 

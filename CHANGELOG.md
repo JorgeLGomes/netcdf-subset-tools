@@ -3,6 +3,12 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.16 (18/12/2026)
+
+- Mapas PNG (`png` e `pnggeo`) com as escalas de cores das figuras operacionais do SisMOM (`sismom_fig/sismom_oper` no FTP do CPTEC): mesmos níveis, mesmas cores e mesmas unidades (°C, hPa, mm, g/kg) para Eta (`pr`, `psl`, `tas`, `sfcWind`), BESM atmosfera (`huss`, `pr`, `tas`), BESM oceano e MOM regional (`so`, `sos`, `thetao`, `tos`), e para a precipitação acumulada com `--acumular`. A conversão de unidade vale só para a imagem.
+- Variáveis sem figura operacional continuam com a escala automática. `--paleta auto` usa a escala automática para todas.
+- Novo módulo `netcdf_subset_tools/paletas.py` com as escalas.
+
 ## v1.15 (18/12/2026)
 
 - Campos acumulados em janelas de tempo: `--acumular DURAÇÃO` (ex.: `24h`, `6h`, `3d`), com `--acum-inicio` (início da primeira janela; padrão: `--start` ou a condição inicial) e `--acum-passo` (avanço entre janelas; padrão: a própria duração). Janelas móveis que se sobrepõem são permitidas, e cada tempo é lido uma vez só: a soma é feita em fluxo, com um campo 2D por nível para cada janela aberta.
