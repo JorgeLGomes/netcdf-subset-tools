@@ -59,6 +59,8 @@ pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
 Outras formas:
 
 ```bash
+# a versão estável mais recente (tag stable, recomendada)
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.11.1"
 # o .whl anexado à release no GitHub

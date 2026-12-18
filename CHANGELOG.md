@@ -9,6 +9,7 @@ as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 - `sismom-convert --help` passa a trazer exemplos.
 - README e manual usam os comandos `sismom-subset` e `sismom-convert` nos exemplos.
 - `exemplos.sh` e `exemplos.bat` usam os comandos instalados quando existem e, senão, os scripts da pasta.
+- Tag `stable`, que aponta para a versão estável mais recente: `pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"`.
 
 ## v1.11 (18/12/2026)
 
