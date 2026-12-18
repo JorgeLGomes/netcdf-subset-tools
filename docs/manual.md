@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.14"
+date: "Dezembro de 2026 · versão 1.15"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.14"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.15"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.14-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.15-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -318,6 +318,49 @@ saida/
 ```
 
 As subpastas têm o nome do formato (`nc`, `grads`, `bin`, `tif`, `cog`, `asc`, `txt`, `csv`, `geojson`, `xml`, `wms`, `png`, `pnggeo`) e só são criadas para os formatos pedidos. Rodadas diferentes ficam em pastas diferentes. Para separar também as fontes, indique-as no `-o` (`-o saida/eta`, `-o saida/besm`), como no [roteiro de exemplos](#roteiro-de-exemplos-de-extração-e-conversão). Com `-o arquivo.tif` (uma variável), o nome e o lugar são exatamente os indicados, sem subpastas.
+
+## Acumulados em janelas: `--acumular`
+
+Desde a versão 1.15, o recorte pode sair **somado em janelas de tempo**, como a precipitação acumulada em 24 h. O usuário escolhe a duração da janela, o início da primeira e de quanto em quanto tempo uma nova janela começa:
+
+| Opção | Exemplo | Uso |
+|---|---|---|
+| `--acumular DURAÇÃO` | `24h`, `6h`, `3d`, `30min` | duração de cada janela |
+| `--acum-inicio DATA` | `2026-12-15T12` | início da primeira janela (padrão: `--start` ou, sem ele, a condição inicial) |
+| `--acum-passo DURAÇÃO` | `6h` | avanço entre os inícios (padrão: a própria duração, sem sobreposição) |
+| `--acum-unidade UNIDADE` | `m`, `mm`, `"kg m-2 s-1"` | unidade dos valores, quando o arquivo não informa ou informa errado |
+| `--acum-tipo` | `total`, `taxa`, `acumulado` | o que cada valor é (veja abaixo) |
+| `--acum-zera DURAÇÃO` | `24h` | com `--acum-tipo acumulado`: de quanto em quanto tempo o acumulado volta a zero (a partir de 00Z) |
+
+Com `--acumular 24h --acum-inicio 2026-12-15T12 --acum-passo 6h --end 2026-12-18`, as janelas são 15/12 12Z a 16/12 12Z, 15/12 18Z a 16/12 18Z, e assim por diante, até a última que termina em 18/12 00Z. Cada campo de saída fica no **fim** da sua janela, e o NetCDF traz `time_bnds` com início e fim. Só entram janelas cobertas inteiras pelos dados. As janelas precisam começar e terminar nos limites dos registros: com dados de 6 em 6 h, uma janela que começa às 03Z é recusada.
+
+A soma é feita em fluxo. Cada tempo é baixado e lido uma vez só, mesmo com janelas que se sobrepõem, e a memória usada é a de um campo 2D por nível para cada janela aberta. O custo de download é o de um recorte comum do mesmo período.
+
+**O que cada valor representa.** Para somar certo, o script precisa saber se cada valor é o total no intervalo do registro (`total`), uma taxa média no intervalo (`taxa`, multiplicada pela duração do intervalo) ou um acumulado que cresce até zerar (`acumulado`, do qual se tiram as diferenças). Isso vem da unidade do arquivo (`kg m-2 s-1` é taxa; `m`, `mm` e `kg m-2` são totais) ou, quando o arquivo não traz unidade, do bloco `acumulacao` da fonte no `sources.yaml` (campo `acumulacao`, veja [Cadastrando fontes](#cadastrando-fontes-no-sources.yaml)). Já cadastrados:
+
+| Fonte | Variáveis | Valores | Intervalo |
+|---|---|---|---|
+| `eta` | `pr`, `prc`, `prge`, `prsn` (1hr) | total em metros | a hora que termina no horário do registro |
+| `besm-atmos` | `pr`, `prc`, `prsn` (day) | total em mm | o dia que termina no horário do registro |
+| `besm-ocean` | `pr`, `prsn`, `lprec` (Oday) | taxa em kg m⁻² s⁻¹ (informada no arquivo) | `time_bnds` do arquivo |
+
+O `long_name` do `pr` do Eta diz "Total 6h Precip.", mas os valores horários são a chuva de cada hora: a soma de 24 deles fica na mesma ordem de grandeza da precipitação diária do BESM. Precipitação, neve e fluxos de água saem em **mm** (1 kg m⁻² = 1 mm). Para variáveis sem cadastro e sem unidade no arquivo, informe `--acum-unidade` (e `--acum-tipo`, se preciso); sem isso, o script para com uma mensagem clara em vez de somar às cegas.
+
+Os nomes ganham `_acum24h` (e `_cada6h`, quando o passo é diferente da duração), e o resultado funciona com todos os formatos de `-f` e com as pastas por rodada:
+
+```bash
+# Eta: chuva em 24 h, nova janela a cada 6 h, a partir de 15/12 12Z: NetCDF e mapas PNG
+sismom-subset -s eta -r 2026121500 --var pr --bbox -50 -25 -40 -15 \
+    --acumular 24h --acum-inicio 2026-12-15T12 --acum-passo 6h --end 2026-12-18 \
+    -f nc png -o saida/
+
+# BESM atmosfera: chuva em 5 dias (pêntadas) sobre a América do Sul, em GeoTIFF
+sismom-subset -s besm-atmos -r 2026121500 --var pr:day --bbox -82 -56 -34 13 \
+    --acumular 5d --start 2026-12-15 --end 2027-01-14 -f tif -o saida/
+
+# Um NetCDF já baixado (Eta, sem unidade no arquivo): acumulado de 24 h e CSV
+sismom-convert eta_pr.nc --acumular 24h --acum-unidade m --to csv
+```
 
 # Exemplos
 
@@ -1120,6 +1163,7 @@ sources:
 | `runs_url` | não | página onde as rodadas são listadas (padrão: `base_url`) |
 | `run_regex` | não | formato do nome das pastas de rodada (padrão: `\d{10}`) |
 | `description` | não | texto exibido em `--list-sources` e no modo interativo |
+| `acumulacao` | não | o que os valores de cada variável representam, para o `--acumular`, quando o arquivo não traz a unidade. Ex.: `pr: {unidade: m, tipo: total}`, `pr: {unidade: "kg m-2 s-1", tipo: taxa}` ou `pr: {unidade: mm, tipo: acumulado, zera: 24h}` (veja [Acumulados em janelas](#acumulados-em-janelas---acumular)) |
 
 ## Exemplo: nova fonte no mesmo servidor
 

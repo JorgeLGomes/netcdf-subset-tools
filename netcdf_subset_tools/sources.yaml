@@ -8,6 +8,12 @@
 #
 # filename_regex precisa ter os grupos nomeados "variable" e "table".
 # Grupos opcionais usados pelo script: "period" (AAAAMMDD[HH]-AAAAMMDD[HH]).
+#
+# "acumulacao" (opcional) diz o que os valores de uma variável representam, para o
+# --acumular, quando o arquivo não traz a unidade (ou traz errada):
+#   pr: {unidade: m, tipo: total}          total no intervalo do registro, em metros
+#   pr: {unidade: kg m-2 s-1, tipo: taxa}  taxa média no intervalo
+#   pr: {unidade: mm, tipo: acumulado, zera: 24h}  soma que zera a cada 24 h (00Z)
 
 defaults:
   base_url: https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/
@@ -21,10 +27,22 @@ sources:
   eta:
     description: Eta 4.4.1 regional, atmosfera, 10 km (grade regular 0,1°), forçado pelo BESM
     path: '{run}/regional/eta/'
+    # os arquivos não trazem unidade; cada valor horário é a chuva da hora que termina
+    # no horário do registro, em metros (o long_name "Total 6h Precip." é herdado)
+    acumulacao:
+      pr: {unidade: m, tipo: total}
+      prc: {unidade: m, tipo: total}
+      prge: {unidade: m, tipo: total}
+      prsn: {unidade: m, tipo: total}
 
   besm-atmos:
     description: BESM 3.0 global, atmosfera (TQ062, ~1,9°), tabelas 6hrPlev/6hrPlevPt/day/fx
     path: '{run}/global/atmos/'
+    # sem unidade no arquivo: mm no dia que termina no horário do registro
+    acumulacao:
+      pr: {unidade: mm, tipo: total}
+      prc: {unidade: mm, tipo: total}
+      prsn: {unidade: mm, tipo: total}
 
   besm-ocean:
     description: BESM 3.0 global, oceano e gelo marinho (MOM6, 1°/0,5°), tabelas Oday/SIday/Ofx

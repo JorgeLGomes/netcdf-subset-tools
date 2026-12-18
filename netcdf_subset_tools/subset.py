@@ -25,6 +25,10 @@ Exemplos:
     sismom-subset --source mom-regional --var thetao \\
         --point -38.4 -13.1 --level-range 0 100 --start 2026-12-15 --end 2026-12-20
 
+    # Eta: chuva acumulada em 24 h, janelas a cada 6 h, a partir de 15/12 12Z, em mm
+    sismom-subset --source eta --run 2026121500 --var pr --bbox -50 -25 -40 -15 \\
+        --acumular 24h --acum-inicio 2026-12-15T12 --acum-passo 6h --end 2026-12-18 -f nc png
+
 Listagens, metadados e o índice de blocos de cada arquivo ficam em cache em
 ~/.cache/sismom_subset (ou $SISMOM_CACHE); veja --no-cache, --refresh-cache e --clear-cache.
 Várias variáveis são processadas em paralelo (-j, padrão 4).
@@ -426,6 +430,7 @@ class Source:
     run_regex: str
     filename_regex: str
     description: str = ""
+    acumulacao: dict = field(default_factory=dict)  # var -> {unidade, tipo, zera} (campos acumulados)
     _files: dict = field(default_factory=dict, repr=False)
 
     def runs(self) -> list[str]:
@@ -481,6 +486,7 @@ def load_sources(path: str) -> dict[str, Source]:
             runs_url=(s.get("runs_url") or base).rstrip("/") + "/",
             run_regex=s.get("run_regex", r"\d{10}"), filename_regex=s["filename_regex"],
             description=s.get("description", ""),
+            acumulacao=dict(s.get("acumulacao") or {}),
         )
     if not out:
         raise SubsetError(f"nenhuma fonte em {path}")
@@ -2642,6 +2648,18 @@ def _stream_convert(parts, meta0, formats, out_dir, tmpdir, name, a, source, run
     return list(dict.fromkeys(made))
 
 
+def _acum_cfg(source, var, a) -> dict:
+    """Convenção dos valores para o acumulado: --acum-unidade/--acum-tipo, senão a da fonte."""
+    cfg = dict(source.acumulacao.get(var) or {}) if source is not None else {}
+    if getattr(a, "acum_unidade", None):
+        cfg = {"unidade": a.acum_unidade}
+    if getattr(a, "acum_tipo", None):
+        cfg["tipo"] = a.acum_tipo
+    if getattr(a, "acum_zera", None):
+        cfg["zera"] = a.acum_zera
+    return cfg
+
+
 def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     files = pick_files(source, run, spec, a.table, q.start, q.end)
     var = files[0].variable
@@ -2687,8 +2705,9 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
         f"({raw/1e6:,.0f} MB descomprimido)")
     formats_req = list(dict.fromkeys(x.lower() for x in (a.format or ["nc"])))
     nt_req = shape.get(meta0.axes.get("T"), 1) if "T" in meta0.axes else 1
+    acum = getattr(a, "acumular", None)
     streaming = ("nc" not in formats_req and set(formats_req) <= STREAM_FORMATS and nt_req > 1
-                 and raw > STREAM_MIN_BYTES and not getattr(a, "no_stream", False))
+                 and raw > STREAM_MIN_BYTES and not getattr(a, "no_stream", False) and not acum)
     disk_need = estimate_disk(total, raw, formats_req, streaming)
     if a.dry_run:
         log(f"  espaço em disco estimado para {', '.join(formats_req)}: {disk_need/1e9:,.1f} GB")
@@ -2724,6 +2743,11 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     formats = list(dict.fromkeys(x.lower() for x in (a.format or ["nc"])))
     extra = [x for x in formats if x != "nc"]
     keep_nc = "nc" in formats
+    if acum:
+        from .acumulado import duracao, rotulo
+        name_acc = name if single_file else name + f"_acum{rotulo(duracao(acum))}" + (
+            f"_cada{rotulo(duracao(a.acum_passo))}" if getattr(a, "acum_passo", None)
+            and duracao(a.acum_passo) != duracao(acum) else "")
     # sem "nc" pedido, o NetCDF é só intermediário: vai para uma pasta temporária
     import tempfile
     organized = not single_file and not getattr(a, "flat", False)
@@ -2731,8 +2755,8 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     nc_dir = os.path.join(out_dir, "nc") if organized else out_dir
     if keep_nc:
         os.makedirs(nc_dir, exist_ok=True)
-    tmpdir = None if keep_nc else tempfile.mkdtemp(prefix="sismom_", dir=out_dir)
-    out = os.path.join(nc_dir if keep_nc else tmpdir, name + ".nc")
+    tmpdir = None if keep_nc and not acum else tempfile.mkdtemp(prefix="sismom_", dir=out_dir)
+    out = os.path.join(tmpdir if acum or not keep_nc else nc_dir, name + ".nc")
     t = time.time()
     nt_total = shape.get(meta0.axes.get("T"), 1) if "T" in meta0.axes else 1
     if streaming:
@@ -2757,6 +2781,21 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
                     "(ex.: ponto em terra numa variável de oceano); tente um ponto próximo")
         except Exception:  # noqa: BLE001
             pass
+        if acum:
+            from .acumulado import AcumuloError, acumular
+            dst = os.path.join(nc_dir if keep_nc else tmpdir, name_acc + ".nc")
+            try:
+                ini = (parse_time(getattr(a, "acum_inicio", None)) or parse_time(getattr(a, "start", None))
+                       or pd.Timestamp(datetime.strptime(run, "%Y%m%d%H")))  # padrão: a condição inicial
+                r = acumular(out, dst, acum, inicio=ini,
+                             passo=getattr(a, "acum_passo", None), fim=q.end, complevel=a.complevel,
+                             cfg=_acum_cfg(source, var, a), var=meta0.name, log=log)
+            except AcumuloError as e:
+                raise SubsetError(f"acumulado: {e}")
+            os.remove(out)
+            out = dst
+            log(f"  acumulado em {r['duracao']} a cada {r['passo']} desde {r['inicio']:%Y-%m-%d %H:%M}: "
+                f"{r['janelas']} janela(s), em {r['unidade']} (valores do arquivo: {r['tipo']})")
         if keep_nc:
             log(f"  salvo em {out} ({os.path.getsize(out)/1e6:.2f} MB, {time.time()-t:.0f} s)")
         else:
@@ -2950,6 +2989,17 @@ def main(argv=None):
                         "xml, wms, png, pnggeo. tif/cog/asc/xml/wms/png/pnggeo geram uma imagem por "
                         "tempo e nível. "
                         "Sem 'nc' na lista, só os formatos pedidos ficam na pasta")
+    p.add_argument("--acumular", metavar="DURAÇÃO",
+                   help="soma em janelas desta duração (ex.: 24h, 6h, 3d); precipitação sai em mm")
+    p.add_argument("--acum-inicio", metavar="DATA",
+                   help="início da primeira janela (padrão: --start ou o início dos dados)")
+    p.add_argument("--acum-passo", metavar="DURAÇÃO",
+                   help="avanço entre inícios de janela (padrão: a própria duração, janelas sem sobreposição)")
+    p.add_argument("--acum-unidade", metavar="UNIDADE",
+                   help="unidade dos valores, quando o arquivo não informa ou informa errado (ex.: m, mm, 'kg m-2 s-1')")
+    p.add_argument("--acum-tipo", choices=["total", "taxa", "acumulado"],
+                   help="o que cada valor é: total no intervalo, taxa média ou acumulado que zera a cada --acum-zera")
+    p.add_argument("--acum-zera", metavar="DURAÇÃO", help="com --acum-tipo acumulado: período do zeramento (ex.: 24h)")
     p.add_argument("--undef", type=float, help="valor de dado ausente nos formatos convertidos")
     p.add_argument("--csv-sem-cabecalho", action="store_true",
                    help="CSV só com a linha de colunas (sem as linhas '#' da grade)")
@@ -3050,6 +3100,20 @@ def main(argv=None):
     if a.point:
         q.lon_min = q.lon_max = a.point[0]
         q.lat_min = q.lat_max = a.point[1]
+    if a.acumular:
+        from .acumulado import AcumuloError, duracao
+        try:
+            duracao(a.acumular)
+            if a.acum_passo:
+                duracao(a.acum_passo)
+            ini = parse_time(a.acum_inicio)
+            if ini is not None and (q.start is None or q.start > ini):
+                q.start = ini  # o recorte precisa começar na primeira janela
+            if a.acum_tipo == "acumulado" or a.acum_zera:
+                if q.start is not None:  # um zeramento antes, para tirar as diferenças
+                    q.start = q.start - duracao(a.acum_zera or "24h")
+        except AcumuloError as e:
+            raise SubsetError(str(e))
 
     ext_fmt = {".nc": "nc", ".ctl": "grads", ".bin": "bin", ".tif": "tif", ".tiff": "tif",
                ".asc": "asc", ".txt": "txt", ".csv": "csv", ".geojson": "geojson", ".json": "geojson",

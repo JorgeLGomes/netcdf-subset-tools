@@ -40,10 +40,18 @@ def main(argv=None):
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="formatos:\n" + "\n".join(f"  {k:8s} {v}" for k, v in DESCRIPTIONS.items() if k != "nc")
         + f"\n\nexemplos:\n  {name} recorte.nc --to grads tif csv\n  {name} saida/*.nc --to tif -o gis/"
-        + f"\n  {name} recorte.nc --to grads --undef=-9.99e8")
+        + f"\n  {name} recorte.nc --to grads --undef=-9.99e8"
+        + f"\n  {name} eta_pr.nc --acumular 24h --acum-passo 6h --acum-unidade m --to png")
     p.add_argument("files", nargs="+", help="arquivo(s) NetCDF")
-    p.add_argument("--to", "-t", nargs="+", required=True, choices=[x for x in FORMATS if x != "nc"],
+    p.add_argument("--to", "-t", nargs="+", choices=[x for x in FORMATS if x != "nc"],
                    metavar="FORMATO", help=" ".join(x for x in FORMATS if x != "nc"))
+    p.add_argument("--acumular", metavar="DURAÇÃO",
+                   help="antes de converter, soma em janelas desta duração (ex.: 24h); grava <arquivo>_acum24h.nc")
+    p.add_argument("--acum-inicio", metavar="DATA", help="início da primeira janela (padrão: início dos dados)")
+    p.add_argument("--acum-passo", metavar="DURAÇÃO", help="avanço entre janelas (padrão: a duração)")
+    p.add_argument("--acum-unidade", metavar="UNIDADE", help="unidade dos valores, se o arquivo não informa (ex.: m)")
+    p.add_argument("--acum-tipo", choices=["total", "taxa", "acumulado"], help="o que cada valor é")
+    p.add_argument("--acum-zera", metavar="DURAÇÃO", help="com --acum-tipo acumulado: período do zeramento")
     p.add_argument("-o", "--output", help="pasta de saída (padrão: a do arquivo de entrada)")
     p.add_argument("--var", help="variável a converter (padrão: a principal)")
     p.add_argument("--undef", type=float,
@@ -51,14 +59,32 @@ def main(argv=None):
     p.add_argument("--csv-sem-cabecalho", action="store_true",
                    help="CSV só com a linha de colunas (sem as linhas '#' da grade)")
     a = p.parse_args(argv)
+    if not a.to and not a.acumular:
+        p.error("informe --to (e/ou --acumular)")
     _subset.CSV_HEADER = not a.csv_sem_cabecalho
     warnings.formatwarning = lambda msg, *args, **kw: f"aviso: {msg}\n"
     rc = 0
     for path in a.files:
         try:
-            for out in convert(path, a.to, a.output, a.var, a.undef):
+            if a.acumular:
+                from .acumulado import AcumuloError, acumular, duracao, rotulo
+                cfg = {k: v for k, v in (("unidade", a.acum_unidade), ("tipo", a.acum_tipo),
+                                         ("zera", a.acum_zera)) if v}
+                stem = os.path.splitext(os.path.basename(path))[0] + f"_acum{rotulo(duracao(a.acumular))}"
+                if a.acum_passo and duracao(a.acum_passo) != duracao(a.acumular):
+                    stem += f"_cada{rotulo(duracao(a.acum_passo))}"
+                dst = os.path.join(a.output or os.path.dirname(os.path.abspath(path)), stem + ".nc")
+                try:
+                    acumular(path, dst, a.acumular, inicio=_subset.parse_time(a.acum_inicio),
+                             passo=a.acum_passo, cfg=cfg, var=a.var,
+                             log=lambda *x: print(*x, file=sys.stderr))
+                except AcumuloError as e:
+                    raise ConvertError(f"acumulado: {e}")
+                print(dst)
+                path = dst
+            for out in convert(path, a.to or [], a.output, a.var, a.undef):
                 print(out)
-        except ConvertError as e:
+        except (ConvertError, _subset.SubsetError) as e:
             print(f"erro em {path}: {e}", file=sys.stderr)
             rc = 1
     return rc

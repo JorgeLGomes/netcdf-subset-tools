@@ -30,14 +30,14 @@ Isso instala as dependências e cria os comandos `sismom-subset` (recorte) e `si
 pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
 ```
 
-A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.14), e é a forma recomendada para distribuir:
+A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.15), e é a forma recomendada para distribuir:
 
 ```bash
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 pip install --upgrade "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"   # atualizar
 ```
 
-Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.14`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.14-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
+Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.15`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.15-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
 
 Depois de instalar:
 
@@ -94,6 +94,10 @@ sismom-subset -s besm-ocean --var thetao --bbox -50 -30 -30 -10 --level-range 0 
 # MOM regional: série num ponto
 sismom-subset -s mom-regional --var thetao --point -38.4 -13.1 --level-range 0 100 \
     --start 2026-12-15 --end 2026-12-16
+
+# Eta: chuva acumulada em 24 h, nova janela a cada 6 h a partir de 15/12 12Z, com mapas
+sismom-subset -s eta --var pr --bbox -50 -25 -40 -15 --acumular 24h \
+    --acum-inicio 2026-12-15T12 --acum-passo 6h --end 2026-12-18 -f nc png -o saida/
 ```
 
 | Opção | O que faz |
@@ -118,6 +122,7 @@ sismom-subset -s mom-regional --var thetao --point -38.4 -13.1 --level-range 0 1
 | `--list-levels` | lista os níveis verticais de todos os arquivos da rodada |
 | `--short-names` | modo interativo sem nomes longos |
 | `--max-gb` | limite de leitura do servidor por variável (padrão 3 GB, comprimido; 0 = sem limite) |
+| `--acumular DURAÇÃO`, `--acum-inicio`, `--acum-passo` | soma em janelas (ex.: chuva em 24 h, nova janela a cada 6 h), em mm (veja o manual) |
 | `--no-stream` | baixa tudo antes de converter (por padrão, tif/cog/png/pnggeo/asc/xml de recortes grandes são gerados por blocos de tempo enquanto o resto baixa) |
 
 As coordenadas são detectadas pelos atributos CF, então funcionam tanto `lat`/`lon` quanto `yh`/`xh`/`xq` e `lev`/`z_l`. O script preserva os atributos, o `_FillValue` e o `time_bnds`. Quando um período está dividido em vários arquivos, ele junta todos no eixo do tempo.
