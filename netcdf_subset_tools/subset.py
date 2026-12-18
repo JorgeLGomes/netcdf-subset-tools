@@ -3102,6 +3102,9 @@ def main(argv=None):
         q.lat_min = q.lat_max = a.point[1]
     if a.acumular:
         from .acumulado import AcumuloError, duracao
+        if (a.step or 1) > 1:
+            # cada valor é o total no intervalo do registro: pular tempos deixaria buracos na soma
+            raise SubsetError("--step não combina com --acumular: o acumulado precisa de todos os tempos")
         try:
             duracao(a.acumular)
             if a.acum_passo:

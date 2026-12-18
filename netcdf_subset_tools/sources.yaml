@@ -27,8 +27,8 @@ sources:
   eta:
     description: Eta 4.4.1 regional, atmosfera, 10 km (grade regular 0,1°), forçado pelo BESM
     path: '{run}/regional/eta/'
-    # os arquivos não trazem unidade; cada valor horário é a chuva da hora que termina
-    # no horário do registro, em metros (o long_name "Total 6h Precip." é herdado)
+    # os arquivos não trazem unidade; cada valor é o acumulado no intervalo da tabela, em metros
+    # (1hr: chuva da hora; 6hr: chuva das 6 h). O long_name "Total 6h Precip." do 1hr é herdado
     acumulacao:
       pr: {unidade: m, tipo: total}
       prc: {unidade: m, tipo: total}

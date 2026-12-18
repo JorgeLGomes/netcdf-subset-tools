@@ -344,7 +344,7 @@ A soma é feita em fluxo. Cada tempo é baixado e lido uma vez só, mesmo com ja
 | `besm-atmos` | `pr`, `prc`, `prsn` (day) | total em mm | o dia que termina no horário do registro |
 | `besm-ocean` | `pr`, `prsn`, `lprec` (Oday) | taxa em kg m⁻² s⁻¹ (informada no arquivo) | `time_bnds` do arquivo |
 
-O `long_name` do `pr` do Eta diz "Total 6h Precip.", mas os valores horários são a chuva de cada hora: a soma de 24 deles fica na mesma ordem de grandeza da precipitação diária do BESM. Precipitação, neve e fluxos de água saem em **mm** (1 kg m⁻² = 1 mm). Para variáveis sem cadastro e sem unidade no arquivo, informe `--acum-unidade` (e `--acum-tipo`, se preciso); sem isso, o script para com uma mensagem clara em vez de somar às cegas.
+No Eta, cada valor é o acumulado no intervalo da própria tabela, em metros: na saída horária, a chuva da hora; numa saída de 6 em 6 h, a chuva das 6 h. O `long_name` "Total 6h Precip." do arquivo horário é herdado e não vale para ele. O intervalo de cada registro é tirado do espaçamento entre os tempos, por isso `--step` não pode ser usado com `--acumular`. Precipitação, neve e fluxos de água saem em **mm** (1 kg m⁻² = 1 mm). Para variáveis sem cadastro e sem unidade no arquivo, informe `--acum-unidade` (e `--acum-tipo`, se preciso); sem isso, o script para com uma mensagem clara em vez de somar às cegas.
 
 Os nomes ganham `_acum24h` (e `_cada6h`, quando o passo é diferente da duração), e o resultado funciona com todos os formatos de `-f` e com as pastas por rodada:
 

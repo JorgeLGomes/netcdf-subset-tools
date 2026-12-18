@@ -874,14 +874,17 @@ cadastrados:</p>
 </tr>
 </tbody>
 </table>
-<p>O <code>long_name</code> do <code>pr</code> do Eta diz “Total 6h
-Precip.”, mas os valores horários são a chuva de cada hora: a soma de 24
-deles fica na mesma ordem de grandeza da precipitação diária do BESM.
-Precipitação, neve e fluxos de água saem em <strong>mm</strong> (1 kg
-m⁻² = 1 mm). Para variáveis sem cadastro e sem unidade no arquivo,
-informe <code>--acum-unidade</code> (e <code>--acum-tipo</code>, se
-preciso); sem isso, o script para com uma mensagem clara em vez de somar
-às cegas.</p>
+<p>No Eta, cada valor é o acumulado no intervalo da própria tabela, em
+metros: na saída horária, a chuva da hora; numa saída de 6 em 6 h, a
+chuva das 6 h. O <code>long_name</code> “Total 6h Precip.” do arquivo
+horário é herdado e não vale para ele. O intervalo de cada registro é
+tirado do espaçamento entre os tempos, por isso <code>--step</code> não
+pode ser usado com <code>--acumular</code>. Precipitação, neve e fluxos
+de água saem em <strong>mm</strong> (1 kg m⁻² = 1 mm). Para variáveis
+sem cadastro e sem unidade no arquivo, informe
+<code>--acum-unidade</code> (e <code>--acum-tipo</code>, se preciso);
+sem isso, o script para com uma mensagem clara em vez de somar às
+cegas.</p>
 <p>Os nomes ganham <code>_acum24h</code> (e <code>_cada6h</code>, quando
 o passo é diferente da duração), e o resultado funciona com todos os
 formatos de <code>-f</code> e com as pastas por rodada:</p>
