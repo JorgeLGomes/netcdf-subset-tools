@@ -1,0 +1,2443 @@
+#!/usr/bin/env python3
+"""Recorta por área, período e nível os NetCDF do SisMOM (CPTEC/INPE) direto do servidor.
+
+As fontes (modelos) ficam cadastradas em sources.yaml. O script lê só os blocos
+necessários de cada arquivo via HTTP Range, sem baixar o arquivo inteiro, e grava
+um NetCDF4 com o recorte.
+
+Exemplos:
+    python sismom_subset.py                      # modo interativo (menus)
+    python sismom_subset.py --list-sources
+    python sismom_subset.py --source eta --list-runs
+    python sismom_subset.py --source besm-atmos --run 2026121500 --list-vars
+    python sismom_subset.py --source eta --var ta --info
+
+    # Eta: temperatura a 2 m sobre SP nas primeiras 24 h
+    python sismom_subset.py --source eta --run 2026121500 --var tas \\
+        --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-16T00
+
+    # BESM atmosfera: vento em 850/200 hPa, saída diária (tabela "day")
+    python sismom_subset.py --source besm-atmos --var ua:day va:day \\
+        --levels 850 200 --bbox -80 -40 -30 10 -o saida/
+
+    # MOM regional: temperatura do mar até 100 m, ponto mais próximo
+    python sismom_subset.py --source mom-regional --var thetao \\
+        --point -38.4 -13.1 --level-range 0 100 --start 2026-12-15 --end 2026-12-20
+
+Listagens, metadados e o índice de blocos de cada arquivo ficam em cache em
+~/.cache/sismom_subset (ou $SISMOM_CACHE); veja --no-cache, --refresh-cache e --clear-cache.
+Várias variáveis são processadas em paralelo (-j, padrão 4).
+
+Dependências: pip install numpy pandas xarray h5py netCDF4 fsspec aiohttp pyyaml
+              (+ rasterio para tif, cog, xml e wms)
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+import os
+import re
+import pickle
+import sys
+import threading
+import time
+import warnings
+import zlib
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from itertools import product
+
+import fsspec
+import h5py
+import numpy as np
+import pandas as pd
+import xarray as xr
+import yaml
+
+DEFAULT_SOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sources.yaml")
+LEVEL_NAMES = {"lev", "plev", "level", "levels", "z_l", "z_i", "depth", "height", "zlev", "ct"}
+LON_UNITS = {"degrees_east", "degree_east", "degrees_e", "degree_e", "degreese"}
+LAT_UNITS = {"degrees_north", "degree_north", "degrees_n", "degree_n", "degreesn"}
+
+
+class SubsetError(Exception):
+    pass
+
+
+# ------------------------------------------------------- cache local ---
+# Listagens, metadados (coordenadas, atributos, tempos) e o índice de blocos de cada
+# arquivo ficam guardados em disco. Os metadados são revalidados pelo ETag do
+# servidor (uma requisição HEAD), então um arquivo regravado é relido.
+
+CACHE_DIR = os.environ.get("SISMOM_CACHE") or os.path.join(
+    os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "sismom_subset")
+CACHE = {"on": True, "refresh": False}
+TTL_RUNS = 600        # s: lista de rodadas
+TTL_LISTING = 3600    # s: arquivos de uma rodada
+
+
+def _cache_file(kind: str, key: str) -> str:
+    h = hashlib.sha1(key.encode()).hexdigest()
+    return os.path.join(CACHE_DIR, kind, h[:2], h + ".pkl")
+
+
+def cache_get(kind: str, key: str, max_age: float | None = None):
+    if not CACHE["on"] or CACHE["refresh"]:
+        return None
+    path = _cache_file(kind, key)
+    try:
+        if max_age is not None and time.time() - os.path.getmtime(path) > max_age:
+            return None
+        with open(path, "rb") as fh:
+            obj = pickle.load(fh)
+        return obj if obj.get("key") == key else None
+    except Exception:  # noqa: BLE001  (ausente, corrompido ou de outra versão)
+        return None
+
+
+def cache_put(kind: str, key: str, obj: dict):
+    if not CACHE["on"]:
+        return
+    path = _cache_file(kind, key)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "wb") as fh:
+            pickle.dump({**obj, "key": key}, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def clear_cache() -> int:
+    import shutil
+    n = sum(len(fs) for _, _, fs in os.walk(CACHE_DIR)) if os.path.isdir(CACHE_DIR) else 0
+    shutil.rmtree(CACHE_DIR, ignore_errors=True)
+    return n
+
+
+# O servidor às vezes derruba conexões (ServerDisconnected, reset); repetimos com espera.
+RETRIES = 4
+
+
+def _transient(e: BaseException) -> bool:
+    import asyncio
+    try:
+        import aiohttp
+        net = (aiohttp.ClientError, asyncio.TimeoutError, ConnectionError, OSError)
+    except ImportError:
+        net = (asyncio.TimeoutError, ConnectionError, OSError)
+    return isinstance(e, net) and not isinstance(e, FileNotFoundError)
+
+
+def retry(fn, *args, what="leitura", **kw):
+    for k in range(RETRIES):
+        try:
+            return fn(*args, **kw)
+        except Exception as e:  # noqa: BLE001
+            # h5py embrulha erros de leitura do arquivo remoto em OSError/RuntimeError
+            if k == RETRIES - 1 or not (_transient(e) or "disconnect" in str(e).lower()
+                                        or "reset" in str(e).lower()):
+                raise
+            time.sleep(1.5 * 2 ** k)
+
+
+# Trava única para h5py, netCDF4 e xarray (as bibliotecas HDF5/netCDF-C não são
+# seguras entre threads). É a mesma trava que o xarray usa ao ler NetCDF4.
+try:
+    from xarray.backends.netCDF4_ import NETCDF4_PYTHON_LOCK as HDF_LOCK
+except Exception:  # noqa: BLE001
+    HDF_LOCK = threading.Lock()
+# O h5py tem trava própria. Só quando várias variáveis rodam em paralelo (netCDF4
+# gravando numa thread e h5py lendo noutra) as leituras do h5py também usam HDF_LOCK,
+# para o caso de as duas bibliotecas dividirem a mesma libhdf5 (ex.: conda).
+_H5 = {"lock": False}
+
+
+def h5_lock():
+    import contextlib
+    return HDF_LOCK if _H5["lock"] else contextlib.nullcontext()
+
+
+# ------------------------------------------------------------------ rede ---
+
+_FS = None
+
+
+def filesystem(timeout: int = 300):
+    """HTTPFileSystem; trust_env=True respeita HTTP(S)_PROXY do ambiente."""
+    global _FS
+    if _FS is None:
+        import aiohttp
+
+        _FS = fsspec.filesystem(
+            "https",
+            client_kwargs={"trust_env": True, "timeout": aiohttp.ClientTimeout(total=timeout)},
+        )
+    return _FS
+
+
+def _get_text(url: str) -> str:
+    try:
+        return retry(filesystem().cat_file, url).decode("utf-8", errors="replace")
+    except FileNotFoundError:
+        raise SubsetError(f"não encontrado: {url}")
+
+
+def _listing(url: str, ttl: float = TTL_LISTING) -> list[tuple[str, str]]:
+    """(nome, tamanho) dos links de uma listagem de diretório do Apache (com cache)."""
+    hit = cache_get("listagem", url, ttl)
+    if hit is not None:
+        return hit["items"]
+    out = _parse_listing(_get_text(url))
+    cache_put("listagem", url, {"items": out})
+    return out
+
+
+def _parse_listing(text: str) -> list[tuple[str, str]]:
+    out = []
+    for m in re.finditer(r'<a href="([^"?/][^"]*)"', text):
+        name = html.unescape(m.group(1))
+        if name.startswith(("http:", "https:", "/")):
+            continue
+        tail = text[m.end(): m.end() + 400]
+        sm = re.search(r'indexcolsize">\s*([^<]*?)\s*<', tail) or re.search(
+            r"\s(\d+(?:\.\d+)?[KMGT]?)\s*$", re.sub(r"<[^>]+>", " ", tail.split("\n")[0]))
+        out.append((name, sm.group(1).strip() if sm else ""))
+    return out
+
+
+# --------------------------------------------------------------- fontes ---
+
+@dataclass
+class FileEntry:
+    variable: str
+    table: str
+    period: str | None
+    filename: str
+    url: str
+    size: str
+
+    def period_range(self):
+        if not self.period:
+            return None
+        a, b = self.period.split("-")
+        fmt = lambda s: pd.Timestamp(datetime.strptime(s[:10], "%Y%m%d%H" if len(s) >= 10 else "%Y%m%d"))
+        end = fmt(b)
+        if len(b) == 8:
+            end += pd.Timedelta(days=1)  # período diário cobre o dia todo
+        return fmt(a), end
+
+
+@dataclass
+class Source:
+    name: str
+    path: str
+    base_url: str
+    runs_url: str
+    run_regex: str
+    filename_regex: str
+    description: str = ""
+    _files: dict = field(default_factory=dict, repr=False)
+
+    def runs(self) -> list[str]:
+        rx = re.compile(rf"^({self.run_regex})/?$")
+        return sorted({m.group(1) for n, _ in _listing(self.runs_url, TTL_RUNS) if (m := rx.match(n))})
+
+    def run_url(self, run: str) -> str:
+        parts = {"run": run, "yyyy": run[:4], "mm": run[4:6], "dd": run[6:8], "hh": run[8:10]}
+        return self.base_url + self.path.format(**parts).lstrip("/")
+
+    def files(self, run: str) -> list[FileEntry]:
+        if run not in self._files:
+            url = self.run_url(run)
+            rx = re.compile(self.filename_regex)
+            out = []
+            for name, size in _listing(url):
+                m = rx.match(name)
+                if m:
+                    g = m.groupdict()
+                    out.append(FileEntry(g["variable"], g["table"], g.get("period"), name,
+                                         url + name, size))
+            self._files[run] = sorted(out, key=lambda f: (f.variable, f.table, f.filename))
+        return self._files[run]
+
+    def latest_run(self) -> str:
+        for run in reversed(self.runs()):
+            try:
+                if self.files(run):
+                    return run
+            except SubsetError:
+                continue
+        raise SubsetError(f"nenhuma rodada com arquivos da fonte {self.name}")
+
+
+def load_sources(path: str) -> dict[str, Source]:
+    if not os.path.exists(path):
+        raise SubsetError(f"arquivo de fontes não encontrado: {path}")
+    with open(path, encoding="utf-8") as f:
+        cfg = yaml.safe_load(f) or {}
+    defaults = cfg.get("defaults", {}) or {}
+    out = {}
+    for name, s in (cfg.get("sources") or {}).items():
+        s = {**defaults, **(s or {})}
+        missing = [k for k in ("path", "base_url", "filename_regex") if not s.get(k)]
+        if missing:
+            raise SubsetError(f"fonte '{name}' sem {', '.join(missing)} em {path}")
+        rx = re.compile(s["filename_regex"])
+        if not {"variable", "table"} <= set(rx.groupindex):
+            raise SubsetError(f"filename_regex da fonte '{name}' precisa dos grupos variable e table")
+        base = s["base_url"].rstrip("/") + "/"
+        out[name] = Source(
+            name=name, path=s["path"], base_url=base,
+            runs_url=(s.get("runs_url") or base).rstrip("/") + "/",
+            run_regex=s.get("run_regex", r"\d{10}"), filename_regex=s["filename_regex"],
+            description=s.get("description", ""),
+        )
+    if not out:
+        raise SubsetError(f"nenhuma fonte em {path}")
+    return out
+
+
+def parse_run(value: str, source: Source) -> str:
+    v = (value or "latest").strip()
+    if v.lower() in ("latest", "ultima", "última"):
+        return source.latest_run()
+    digits = re.sub(r"\D", "", v)
+    if len(digits) == 8:
+        digits += "00"
+    if len(digits) != 10:
+        raise SubsetError(f"rodada inválida: {value!r} (use 2026121500, 2026-12-15 ou latest)")
+    return digits
+
+
+def pick_files(source: Source, run: str, spec: str, table: str | None,
+               start=None, end=None) -> list[FileEntry]:
+    """Arquivos de uma variável ('tas' ou 'tas:day'); vários se o período for dividido."""
+    var, _, tab = spec.partition(":")
+    tab = tab or table
+    files = source.files(run)
+    if not files:
+        raise SubsetError(f"rodada {run} não tem arquivos da fonte {source.name} ({source.run_url(run)})")
+    cand = [f for f in files if f.variable == var]
+    if not cand:
+        raise SubsetError(f"variável '{var}' não existe em {source.name}/{run}. Disponíveis: "
+                          + ", ".join(sorted({f.variable for f in files})))
+    tables = sorted({f.table for f in cand})
+    if tab:
+        cand = [f for f in cand if f.table == tab]
+        if not cand:
+            raise SubsetError(f"'{var}' não tem a tabela '{tab}'. Opções: {', '.join(tables)}")
+    elif len(tables) > 1:
+        raise SubsetError(f"'{var}' existe em mais de uma tabela ({', '.join(tables)}); "
+                          f"use --var {var}:{tables[0]} ou --table")
+    if start is not None or end is not None:
+        keep = []
+        for f in cand:
+            r = f.period_range()
+            if r is None or ((end is None or r[0] <= end) and (start is None or r[1] >= start)):
+                keep.append(f)
+        cand = keep or cand
+    return cand
+
+
+# ------------------------------------------------------------- metadados ---
+
+@dataclass
+class VarMeta:
+    url: str
+    name: str
+    dims: tuple
+    shape: tuple
+    chunks: tuple
+    dtype: np.dtype
+    filters: list
+    attrs: dict
+    global_attrs: dict
+    coords: dict
+    coord_attrs: dict
+    coord_dtypes: dict
+    axes: dict           # "T"/"Z"/"Y"/"X" -> nome da dimensão
+    times: pd.DatetimeIndex | None
+    aux: dict            # variáveis auxiliares pequenas (ex.: time_bnds)
+    dim_sizes: dict
+    chunk_index: dict    # offset lógico -> (byte_offset, size, filter_mask) ou None (bloco não gravado)
+    validator: str = ""  # ETag/Last-Modified do arquivo quando os metadados foram lidos
+
+    @property
+    def fast_path(self) -> bool:
+        return set(self.filters) <= {"gzip", "shuffle", "fletcher32"} and all(
+            v[2] == 0 for v in self.chunk_index.values() if v is not None)
+
+    @property
+    def n_chunks(self) -> int:
+        return int(np.prod([-(-n // c) for n, c in zip(self.shape, self.chunks)])) if self.shape else 1
+
+    @property
+    def fill_value(self):
+        fv = self.attrs.get("_FillValue")
+        return self.attrs.get("missing_value") if fv is None else fv
+
+
+def _clean_attrs(attrs) -> dict:
+    out = {}
+    for k, v in attrs.items():
+        if (k.startswith("_") and k != "_FillValue") or k in (
+                "DIMENSION_LIST", "REFERENCE_LIST", "CLASS", "NAME"):
+            continue
+        if isinstance(v, bytes):
+            v = v.decode("utf-8", errors="replace")
+        elif isinstance(v, np.ndarray) and v.size == 1:
+            v = v.item()
+        elif isinstance(v, np.generic):
+            v = v.item()
+        if isinstance(v, bytes):
+            v = v.decode("utf-8", errors="replace")
+        out[k] = v
+    return out
+
+
+def _open_remote(url: str, block_size: int = 2**20, cache_type: str = "readahead"):
+    return filesystem().open(url, mode="rb", block_size=block_size, cache_type=cache_type)
+
+
+_VALIDATORS: dict = {}
+
+
+def _validator(url: str) -> str:
+    """ETag (ou Last-Modified + tamanho) do arquivo no servidor: uma requisição HEAD."""
+    if url not in _VALIDATORS:
+        info = retry(filesystem().info, url)
+        _VALIDATORS[url] = str(info.get("ETag") or f"{info.get('Last-Modified')}|{info.get('size')}")
+    return _VALIDATORS[url]
+
+
+def _filter_names(dset) -> list[str]:
+    plist = dset.id.get_create_plist()
+    names = {h5py.h5z.FILTER_DEFLATE: "gzip", h5py.h5z.FILTER_SHUFFLE: "shuffle",
+             h5py.h5z.FILTER_FLETCHER32: "fletcher32"}
+    return [names.get(plist.get_filter(i)[0], f"filter{plist.get_filter(i)[0]}")
+            for i in range(plist.get_nfilters())]
+
+
+def _chunk_index(dset) -> dict:
+    """Índice completo de blocos (percorre a árvore B inteira; lento em arquivos grandes)."""
+    idx = {}
+    if dset.chunks is None:
+        idx[(0,) * dset.ndim] = (dset.id.get_offset(), dset.id.get_storage_size(), 0)
+        return idx
+    try:
+        dset.id.chunk_iter(lambda i: idx.__setitem__(
+            tuple(i.chunk_offset), (i.byte_offset, i.size, i.filter_mask)))
+    except (AttributeError, NotImplementedError):
+        for n in range(dset.id.get_num_chunks()):
+            i = dset.id.get_chunk_info(n)
+            idx[tuple(i.chunk_offset)] = (i.byte_offset, i.size, i.filter_mask)
+    return idx
+
+
+def _detect_axes(dims, cattrs) -> dict:
+    axes = {}
+    for d in dims:
+        a = cattrs.get(d, {})
+        units = str(a.get("units", "")).lower().replace(" ", "")
+        std = str(a.get("standard_name", "")).lower()
+        axis = str(a.get("axis", "")).upper()
+        if "T" not in axes and (d == "time" or axis == "T" or "since" in units):
+            axes["T"] = d
+        elif "Y" not in axes and (units in LAT_UNITS or std == "latitude" or axis == "Y"
+                                  or d in ("lat", "latitude")):
+            axes["Y"] = d
+        elif "X" not in axes and (units in LON_UNITS or std == "longitude" or axis == "X"
+                                  or d in ("lon", "longitude")):
+            axes["X"] = d
+        elif "Z" not in axes and (axis == "Z" or d in LEVEL_NAMES or "positive" in a
+                                  or std in ("air_pressure", "depth", "height")):
+            axes["Z"] = d
+    return axes
+
+
+def load_meta(url: str, variable: str) -> VarMeta:
+    """Metadados de uma variável remota, do cache local quando o arquivo não mudou."""
+    ver = _validator(url)
+    key = f"{url}|{variable}"
+    hit = cache_get("meta", key)
+    if hit is not None and hit["meta"].validator == ver:
+        meta = hit["meta"]
+        ck = cache_get("blocos", key)
+        if ck is not None and ck.get("validator") == ver:
+            meta.chunk_index.update(ck["index"])
+        return meta
+    with h5_lock():
+        meta = retry(_load_meta, url, variable)
+    meta.validator = ver
+    cache_put("meta", key, {"meta": meta})
+    return meta
+
+
+def _save_chunks(meta: VarMeta):
+    cache_put("blocos", f"{meta.url}|{meta.name}", {"validator": meta.validator, "index": meta.chunk_index})
+
+
+def ensure_chunks(meta: VarMeta, coords: list[tuple]):
+    """Garante no índice a posição dos blocos pedidos. Em vez de percorrer a árvore B
+    inteira (milhares de leituras pequenas num arquivo de dezenas de GB), consulta só
+    os blocos necessários; o resultado vai para o cache."""
+    missing = [c for c in coords if c not in meta.chunk_index]
+    if not missing:
+        return
+    with h5_lock():
+        retry(_lookup_chunks, meta, missing)
+    _save_chunks(meta)
+
+
+def _lookup_chunks(meta: VarMeta, missing: list[tuple]):
+    # blocos pequenos (64 KB) e cache LRU: os nós da árvore B ficam espalhados pelo arquivo
+    with _open_remote(meta.url, 2**16, "blockcache") as f, h5py.File(f, "r") as h:
+        d = h[meta.name]
+        if d.chunks is None or len(missing) > 0.5 * meta.n_chunks:
+            meta.chunk_index.update(_chunk_index(d))
+            for c in missing:
+                meta.chunk_index.setdefault(c, None)
+            return
+        for c in missing:
+            try:
+                i = d.id.get_chunk_info_by_coord(c)
+                ok = i.byte_offset is not None and i.size
+                meta.chunk_index[c] = (i.byte_offset, i.size, i.filter_mask) if ok else None
+            except (KeyError, ValueError, RuntimeError):
+                meta.chunk_index[c] = None  # bloco nunca gravado: só valor de preenchimento
+
+
+def _load_meta(url: str, variable: str) -> VarMeta:
+    from xarray.coding.times import decode_cf_datetime
+
+    with _open_remote(url, 2**18, "blockcache") as f:
+        if f.read(4) != b"\x89HDF":
+            raise SubsetError(f"{url} não é NetCDF4/HDF5; este script só recorta NetCDF4")
+        f.seek(0)
+        with h5py.File(f, "r") as h:
+            if variable not in h:
+                cands = [k for k, v in h.items() if isinstance(v, h5py.Dataset) and v.ndim >= 2]
+                if len(cands) != 1:
+                    raise SubsetError(f"variável {variable} não está no arquivo")
+                variable = cands[0]
+            d = h[variable]
+            dims = [dl[0].name.lstrip("/") if len(dl) else f"dim{i}" for i, dl in enumerate(d.dims)]
+            coords, cattrs, cdtypes = {}, {}, {}
+            for dim in dims:
+                if dim in h:
+                    coords[dim] = h[dim][()]
+                    cattrs[dim] = _clean_attrs(h[dim].attrs)
+                    cdtypes[dim] = h[dim].dtype
+            axes = _detect_axes(dims, cattrs)
+            times = None
+            if "T" in axes and axes["T"] in coords:
+                ta = cattrs[axes["T"]]
+                times = pd.DatetimeIndex(
+                    decode_cf_datetime(coords[axes["T"]], ta.get("units"), ta.get("calendar")))
+            aux, dim_sizes = {}, {}
+            for k, v in h.items():
+                if (isinstance(v, h5py.Dataset) and k != variable and k not in dims
+                        and 0 < v.ndim <= 2 and v.size < 2_000_000 and len(v.dims[0])):
+                    vd = [dl[0].name.lstrip("/") for dl in v.dims if len(dl)]
+                    if len(vd) == v.ndim and set(vd) & set(dims):
+                        aux[k] = (tuple(vd), v[()], _clean_attrs(v.attrs), v.dtype)
+                        for dn, n in zip(vd, v.shape):
+                            dim_sizes[dn] = n
+            return VarMeta(
+                url=url, name=variable, dims=tuple(dims), shape=d.shape,
+                chunks=d.chunks or d.shape, dtype=d.dtype, filters=_filter_names(d),
+                attrs=_clean_attrs(d.attrs), global_attrs=_clean_attrs(h.attrs),
+                coords=coords, coord_attrs=cattrs, coord_dtypes=cdtypes, axes=axes,
+                times=times, aux=aux, dim_sizes=dim_sizes,
+                chunk_index=_chunk_index(d) if d.chunks is None else {},
+            )
+
+
+# --------------------------------------------------------------- seleção ---
+
+@dataclass
+class Query:
+    lat_min: float | None = None
+    lat_max: float | None = None
+    lon_min: float | None = None
+    lon_max: float | None = None
+    start: pd.Timestamp | None = None
+    end: pd.Timestamp | None = None
+    step: int = 1
+    levels: list | None = None
+    level_range: tuple | None = None
+
+
+def _lat_idx(values, lo, hi):
+    if lo is None and hi is None:
+        return np.arange(len(values))
+    lo = -np.inf if lo is None else lo
+    hi = np.inf if hi is None else hi
+    if lo > hi:
+        lo, hi = hi, lo
+    idx = np.nonzero((values >= lo) & (values <= hi))[0]
+    if idx.size == 0:  # caixa menor que a grade: ponto mais próximo
+        c = (lo + hi) / 2 if np.isfinite(lo) and np.isfinite(hi) else (lo if np.isfinite(lo) else hi)
+        step = np.abs(np.diff(values)).max() if len(values) > 1 else 1
+        if c < values.min() - step or c > values.max() + step:
+            raise SubsetError(f"latitude fora do domínio ({values.min():.2f} a {values.max():.2f})")
+        idx = np.array([int(np.abs(values - c).argmin())])
+    return idx
+
+
+def _lon_idx(values, lo, hi):
+    """Índices de longitude em qualquer convenção (−180..180, 0..360, −280..80),
+    inclusive caixas que cruzam a linha de data. Devolve (índices, novos valores)."""
+    if lo is None and hi is None:
+        return np.arange(len(values)), None
+    if lo is None or hi is None:
+        raise SubsetError("informe as duas longitudes (mínima e máxima)")
+    width = (hi - lo) % 360.0
+    if width == 0 and hi != lo:
+        width = 360.0
+    d = (values - lo) % 360.0
+    idx = np.nonzero(d <= width + 1e-9)[0]
+    if idx.size == 0:
+        c = (width / 2.0)
+        dist = np.minimum(np.abs(d - c), 360.0 - np.abs(d - c))
+        step = np.abs(np.diff(values)).max() if len(values) > 1 else 1
+        if dist.min() > step:
+            raise SubsetError(f"longitude fora do domínio ({values.min():.2f} a {values.max():.2f})")
+        idx = np.array([int(dist.argmin())])
+    idx = idx[np.argsort(d[idx], kind="stable")]
+    return idx, lo + d[idx]
+
+
+def build_selection(meta: VarMeta, q: Query):
+    """Índices por dimensão + valores novos de longitude (para manter a ordem contínua)."""
+    out, new_lon = [], None
+    for dim, n in zip(meta.dims, meta.shape):
+        ax = next((a for a, d in meta.axes.items() if d == dim), None)
+        vals = meta.coords.get(dim)
+        if ax == "Y" and vals is not None:
+            out.append(_lat_idx(vals, q.lat_min, q.lat_max))
+        elif ax == "X" and vals is not None:
+            idx, new_lon = _lon_idx(vals, q.lon_min, q.lon_max)
+            if new_lon is not None:
+                # mantém a convenção do arquivo quando a caixa não cruza a borda
+                if np.all(np.diff(idx) > 0):
+                    new_lon = None
+            out.append(idx)
+        elif ax == "T" and meta.times is not None:
+            t, mask = meta.times, np.ones(n, bool)
+            if q.start is not None:
+                mask &= t >= q.start
+            if q.end is not None:
+                mask &= t <= q.end
+            out.append(np.nonzero(mask)[0])
+        elif ax == "Z" and vals is not None and (q.levels or q.level_range):
+            if q.levels:
+                idx = []
+                for lv in q.levels:
+                    hit = np.nonzero(np.isclose(vals, lv, rtol=1e-4, atol=0.01))[0]
+                    if hit.size == 0:
+                        raise SubsetError(f"nível {lv:g} não existe; disponíveis: "
+                                          + ", ".join(f"{v:g}" for v in vals))
+                    idx.append(hit[0])
+                idx = np.array(sorted(set(idx)))
+            else:
+                lo, hi = sorted(q.level_range)
+                idx = np.nonzero((vals >= lo) & (vals <= hi))[0]
+                if idx.size == 0:
+                    raise SubsetError(f"nenhum nível entre {lo:g} e {hi:g}; disponíveis: "
+                                      + ", ".join(f"{v:g}" for v in vals))
+            out.append(idx)
+        else:
+            out.append(np.arange(n))
+    return out, new_lon
+
+
+def needed_chunks(meta, sel) -> list[tuple]:
+    per_dim = [sorted({int(i) // c * c for i in idx}) for idx, c in zip(sel, meta.chunks)]
+    coords = [tuple(p) for p in product(*per_dim)]
+    ensure_chunks(meta, coords)
+    return [c for c in coords if meta.chunk_index.get(c) is not None]
+
+
+def remote_bytes(meta, sel) -> int:
+    return sum(meta.chunk_index[c][1] for c in needed_chunks(meta, sel))
+
+
+# ------------------------------------------------------ leitura e escrita ---
+
+def _decode_chunk(raw: bytes, meta) -> np.ndarray:
+    data = raw
+    for name in reversed(meta.filters):  # desfaz na ordem inversa da escrita
+        if name == "gzip":
+            data = zlib.decompress(data)
+        elif name == "fletcher32":
+            data = data[:-4]
+        elif name == "shuffle":
+            data = np.frombuffer(data, np.uint8).reshape(meta.dtype.itemsize, -1).T.tobytes()
+    return np.frombuffer(data, dtype=meta.dtype).reshape(meta.chunks)
+
+
+def _assign(var, outer, block):
+    key = [slice(int(p[0]), int(p[-1]) + 1) if p.size and p[-1] - p[0] + 1 == p.size else p
+           for p in outer]
+    var[tuple(key)] = block
+
+
+class Progress:
+    def __init__(self, total, quiet):
+        # barra de progresso só no terminal; em arquivo de log fica só a linha final
+        self.total, self.done, self.t0 = total, 0, time.time()
+        self.quiet = quiet or not sys.stderr.isatty()
+
+    def add(self, n):
+        self.done += n
+        if not self.quiet:
+            rate = self.done / 1e6 / max(time.time() - self.t0, 1e-6)
+            print(f"\r  {self.done/1e6:,.0f} / {self.total/1e6:,.0f} MB  ({rate:.1f} MB/s)   ",
+                  end="", file=sys.stderr, flush=True)
+
+    def close(self):
+        if not self.quiet:
+            print(file=sys.stderr)
+
+
+def write_subset(parts, out_path, *, concurrency=16, batch=64, complevel=4, quiet=False,
+                 note=""):
+    """parts: lista de (VarMeta, seleção, novos_lon). Concatena no eixo do tempo."""
+    import netCDF4
+
+    meta0, sel0, new_lon = parts[0]
+    tdim = meta0.axes.get("T")
+    tpos = meta0.dims.index(tdim) if tdim in meta0.dims else None
+    sizes = [len(i) for i in sel0]
+    if tpos is not None:
+        sizes[tpos] = sum(len(s[tpos]) for _, s, _ in parts)
+    prog = Progress(sum(remote_bytes(m, s) for m, s, _ in parts), quiet)
+
+    tmp = out_path + ".part"
+    with HDF_LOCK:
+        nc = netCDF4.Dataset(tmp, "w", format="NETCDF4")
+    try:
+        with HDF_LOCK:
+            g = dict(meta0.global_attrs)
+            stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            g["history"] = (f"{stamp}: recorte gerado por sismom_subset.py {note}".strip()
+                            + (f"\n{g['history']}" if "history" in g else ""))
+            g["source_url"] = " ".join(m.url for m, _, _ in parts)
+            nc.setncatts(g)
+
+            for dim, n in zip(meta0.dims, sizes):
+                nc.createDimension(dim, n)
+            for dim, idx in zip(meta0.dims, sel0):
+                if dim not in meta0.coords:
+                    continue
+                cv = nc.createVariable(dim, meta0.coord_dtypes[dim].newbyteorder("="), (dim,))
+                cv.setncatts({k: v for k, v in meta0.coord_attrs[dim].items() if k != "_FillValue"})
+                if dim == tdim and len(parts) > 1:
+                    a = meta0.coord_attrs[dim]
+                    tv = np.concatenate([m.times[s[tpos]].to_pydatetime() for m, s, _ in parts])
+                    cv[:] = netCDF4.date2num(list(tv), a.get("units"), a.get("calendar", "standard"))
+                elif dim == meta0.axes.get("X") and new_lon is not None:
+                    cv[:] = new_lon
+                else:
+                    cv[:] = meta0.coords[dim][idx]
+
+            # auxiliares (time_bnds etc.), só quando há um arquivo
+            if len(parts) == 1:
+                for name, (vd, data, attrs, dt) in meta0.aux.items():
+                    for dn in vd:
+                        if dn not in nc.dimensions:
+                            nc.createDimension(dn, meta0.dim_sizes[dn])
+                    key = tuple(sel0[meta0.dims.index(dn)] if dn in meta0.dims else slice(None)
+                                for dn in vd)
+                    av = nc.createVariable(name, dt.newbyteorder("="), vd)
+                    av.setncatts({k: v for k, v in attrs.items() if k != "_FillValue"})
+                    av[:] = data[np.ix_(*[k if isinstance(k, np.ndarray) else np.arange(data.shape[i])
+                                          for i, k in enumerate(key)])]
+
+            out_chunks = tuple(1 if d in (tdim, meta0.axes.get("Z")) else n
+                               for d, n in zip(meta0.dims, sizes))
+            var = nc.createVariable(meta0.name, meta0.dtype.newbyteorder("="), meta0.dims,
+                                    zlib=complevel > 0, complevel=max(1, complevel),
+                                    chunksizes=out_chunks, fill_value=meta0.fill_value)
+            var.setncatts({k: v for k, v in meta0.attrs.items() if k != "_FillValue"})
+
+        toff = 0
+        for meta, sel, _ in parts:
+            offs = [toff if i == tpos else 0 for i in range(len(sel))]
+            if meta.fast_path:
+                _copy_fast(meta, sel, offs, var, concurrency, batch, prog)
+            else:
+                _copy_h5py(meta, sel, offs, var, prog)
+            if tpos is not None:
+                toff += len(sel[tpos])
+    finally:
+        with HDF_LOCK:
+            nc.close()
+    prog.close()
+    os.replace(tmp, out_path)
+
+
+def _fetch_ranges(url: str, starts: list, ends: list, concurrency: int) -> list[bytes]:
+    """Baixa vários trechos em paralelo; os que falham (conexão derrubada etc.) são
+    pedidos de novo, com espera crescente."""
+    fs = filesystem()
+    raws = fs.cat_ranges([url] * len(starts), starts, ends, batch_size=concurrency, on_error="return")
+    for k in range(RETRIES):
+        bad = [i for i, r in enumerate(raws) if isinstance(r, BaseException)]
+        if not bad:
+            return raws
+        if k == RETRIES - 1 or not all(_transient(raws[i]) or "disconnect" in str(raws[i]).lower()
+                                       for i in bad):
+            raise SubsetError(f"falha ao ler {len(bad)} bloco(s) de {url}: {raws[bad[0]]}")
+        time.sleep(1.5 * 2 ** k)
+        again = fs.cat_ranges([url] * len(bad), [starts[i] for i in bad], [ends[i] for i in bad],
+                              batch_size=max(1, concurrency // 2), on_error="return")
+        for i, r in zip(bad, again):
+            raws[i] = r
+    return raws
+
+
+_DECODER = None
+
+
+def _decoder():
+    """Threads para descomprimir blocos (zlib libera o GIL)."""
+    global _DECODER
+    if _DECODER is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _DECODER = ThreadPoolExecutor(max(2, min(8, (os.cpu_count() or 2))))
+    return _DECODER
+
+
+def _copy_fast(meta, sel, offs, var, concurrency, batch, prog):
+    """Lê os blocos em lotes, com o lote seguinte sendo baixado enquanto o atual é
+    descomprimido e gravado (pipeline rede x CPU x disco)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    chunks = needed_chunks(meta, sel)
+    batches = [chunks[b:b + batch] for b in range(0, len(chunks), batch)]
+    if not batches:
+        return
+
+    def fetch(part):
+        starts = [meta.chunk_index[c][0] for c in part]
+        ends = [s + meta.chunk_index[c][1] for s, c in zip(starts, part)]
+        return part, starts, ends, _fetch_ranges(meta.url, starts, ends, concurrency)
+
+    with ThreadPoolExecutor(1) as net:
+        fut = net.submit(fetch, batches[0])
+        for k in range(len(batches)):
+            part, starts, ends, raws = fut.result()
+            if k + 1 < len(batches):
+                fut = net.submit(fetch, batches[k + 1])
+            arrs = list(_decoder().map(lambda r: _decode_chunk(r, meta), raws))
+            with HDF_LOCK:
+                for coff, arr in zip(part, arrs):
+                    inner, outer = [], []
+                    for idx, o, c, off in zip(sel, coff, meta.chunks, offs):
+                        m = (idx >= o) & (idx < o + c)
+                        outer.append(np.nonzero(m)[0] + off)
+                        inner.append(idx[m] - o)
+                    _assign(var, outer, arr[np.ix_(*inner)])
+            prog.add(sum(e - s for s, e in zip(starts, ends)))
+
+
+def _copy_h5py(meta, sel, offs, var, prog):
+    """Caminho genérico (filtros não suportados): lê pelo h5py, fatia a fatia."""
+    with h5_lock(), _open_remote(meta.url) as f, h5py.File(f, "r") as h:
+        d, first, rest = h[meta.name], sel[0], sel[1:]
+        lo = [int(i.min()) for i in rest]
+        sl = tuple(slice(a, int(i.max()) + 1) for a, i in zip(lo, rest))
+        for k, i in enumerate(first):
+            block = d[(int(i),) + sl]
+            if rest:
+                block = block[np.ix_(*[ix - a for ix, a in zip(rest, lo)])]
+            var[(k + offs[0],) + (slice(None),) * len(rest)] = block
+            prog.add(block.nbytes)
+
+
+# ===================================================== conversão de formato ===
+# NetCDF -> binário (GrADS, bruto) e GIS (GeoTIFF, ASCII Grid, ASCII com cabeçalho, CSV, GeoJSON).
+# Também disponível sozinho em sismom_convert.py.
+
+FORMATS = ("nc", "grads", "bin", "tif", "cog", "asc", "txt", "csv", "geojson", "xml", "wms")
+DESCRIPTIONS = {
+    "nc": "NetCDF4 (o próprio recorte)",
+    "grads": "binário GrADS (.bin + .ctl)",
+    "bin": "binário bruto float32 (_raw.bin + _raw.json)",
+    "tif": "GeoTIFF, uma imagem por tempo/nível (requer rasterio)",
+    "cog": "Cloud Optimized GeoTIFF, uma imagem por tempo/nível (requer rasterio)",
+    "asc": "Esri ASCII Grid (.asc + .prj + .aux.xml), um por tempo/nível, para GIS",
+    "txt": "ASCII com cabeçalho completo da grade, todos os tempos/níveis num arquivo",
+    "csv": "tabela longa (time, nível, lat, lon, valor) com a grade no cabeçalho '#'",
+    "geojson": "pontos de grade em GeoJSON",
+    "xml": "metadados ISO 19115/19139, um .xml por tempo/nível",
+    "wms": "pasta pronta para WMS: COGs + XML + mapfile MapServer + ImageMosaic/SLD do GeoServer",
+}
+WGS84_WKT = ('GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],'
+             'PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433],AUTHORITY["EPSG","4326"]]')
+
+
+class ConvertError(Exception):
+    pass
+
+
+# ------------------------------------------------------------ leitura ---
+
+class Field:
+    """Variável principal de um NetCDF, já organizada como (time, z, lat, lon)."""
+
+    def __init__(self, path: str, var: str | None = None):
+        ds = xr.open_dataset(path, mask_and_scale=True)
+        self.path, self.ds = path, ds
+        if var is None:
+            cands = [v for v in ds.data_vars
+                     if not v.endswith(("_bnds", "_bounds")) and ds[v].ndim >= 2]
+            if not cands:
+                raise ConvertError(f"{path}: nenhuma variável com 2 ou mais dimensões")
+            var = max(cands, key=lambda v: ds[v].ndim * 10**12 + ds[v].size)
+        if var not in ds:
+            raise ConvertError(f"variável {var} não está em {path}")
+        da = ds[var]
+        self.name = var
+        self.attrs = dict(da.attrs)
+        self.long_name = str(da.attrs.get("long_name") or da.attrs.get("standard_name") or var)
+        self.units = str(da.attrs.get("units") or "")
+
+        axes = self._axes(da)
+        if "Y" not in axes or "X" not in axes:
+            raise ConvertError(f"{var}: não encontrei latitude/longitude 1D nas dimensões {da.dims}")
+        extra = [d for d in da.dims if d not in axes.values()]
+        for d in extra:  # dimensões extras de tamanho 1 são descartadas
+            if da.sizes[d] != 1:
+                raise ConvertError(f"{var}: dimensão '{d}' não suportada (tamanho {da.sizes[d]})")
+            da = da.isel({d: 0})
+        if "T" not in axes:
+            da = da.expand_dims("time")
+            axes["T"] = "time"
+        if "Z" not in axes:
+            da = da.expand_dims("__z")
+            axes["Z"] = "__z"
+        self.tdim, self.zdim, self.ydim, self.xdim = axes["T"], axes["Z"], axes["Y"], axes["X"]
+        da = da.transpose(self.tdim, self.zdim, self.ydim, self.xdim)
+
+        lat = np.asarray(da[self.ydim].values, dtype="f8")
+        lon = np.asarray(da[self.xdim].values, dtype="f8")
+        if lat.size > 1 and lat[0] > lat[-1]:  # sul -> norte
+            da, lat = da.isel({self.ydim: slice(None, None, -1)}), lat[::-1]
+        if lon.size and lon.min() > 180:     # 0..360 -> -180..180 quando não cruza Greenwich
+            lon = lon - 360.0
+        self.lat, self.lon = lat, lon
+        self.data = np.asarray(da.values, dtype="f4")  # NaN onde não há dado
+        self.has_z = self.zdim != "__z"
+        self.levels = np.asarray(da[self.zdim].values, dtype="f8") if self.has_z else None
+        self.level_units = str(ds[self.zdim].attrs.get("units", "")) if self.has_z else ""
+        tv = da[self.tdim].values if self.tdim in da.coords else None
+        self.times = (pd.DatetimeIndex(tv) if tv is not None and np.issubdtype(np.asarray(tv).dtype, np.datetime64)
+                      else None)
+        self.fixed = str(ds.attrs.get("table_id", "")).lower().endswith("fx") or (
+            self.times is not None and len(self.times) == 1 and self.times[0].year < 1960)
+
+    @staticmethod
+    def _axes(da) -> dict:
+        axes = {}
+        for d in da.dims:
+            c = da[d] if d in da.coords else None
+            a = c.attrs if c is not None else {}
+            units = str(a.get("units", "")).lower().replace(" ", "")
+            std = str(a.get("standard_name", "")).lower()
+            axis = str(a.get("axis", "")).upper()
+            is_time = c is not None and np.issubdtype(c.dtype, np.datetime64)
+            if "T" not in axes and (d == "time" or axis == "T" or is_time):
+                axes["T"] = d
+            elif "Y" not in axes and (units in LAT_UNITS or std == "latitude" or axis == "Y"
+                                      or d in ("lat", "latitude")):
+                axes["Y"] = d
+            elif "X" not in axes and (units in LON_UNITS or std == "longitude" or axis == "X"
+                                      or d in ("lon", "longitude")):
+                axes["X"] = d
+            elif "Z" not in axes and (axis == "Z" or d in LEVEL_NAMES or "positive" in a):
+                axes["Z"] = d
+        return axes
+
+    # rótulos -------------------------------------------------------------
+    @property
+    def nt(self):
+        return self.data.shape[0]
+
+    @property
+    def nz(self):
+        return self.data.shape[1]
+
+    def time_label(self, it: int) -> str:
+        if self.times is None or self.fixed:
+            return "fixo" if self.nt == 1 else f"t{it:04d}"
+        t = self.times[it]
+        return f"{t:%Y%m%d%H%M}" if t.minute else f"{t:%Y%m%d%H}"
+
+    def level_label(self, iz: int) -> str:
+        if not self.has_z:
+            return ""
+        v = self.levels[iz]
+        return f"{v:g}".replace(".", "p")
+
+    def slices(self):
+        for it in range(self.nt):
+            for iz in range(self.nz):
+                yield it, iz, self.data[it, iz]
+
+    def spacing(self, a: np.ndarray, name: str):
+        if a.size < 2:
+            return 1.0, True
+        d = np.diff(a)
+        step = float(np.mean(d))
+        regular = np.allclose(d, step, rtol=1e-3, atol=1e-6)
+        return step, regular
+
+
+def _regular_grid(f: Field, fmt: str):
+    """Para formatos raster: devolve (dados, lat, lon) numa grade regular.
+    Se a grade não for regular (ex.: latitude gaussiana do BESM), interpola
+    linearmente só na latitude para espaçamento uniforme e avisa."""
+    data, lat, lon = f.data, f.lat, f.lon
+    dx, rx = f.spacing(lon, "lon")
+    dy, ry = f.spacing(lat, "lat")
+    if not rx:
+        raise ConvertError(f"{fmt}: a longitude não tem espaçamento regular; use nc, grads, csv ou geojson")
+    if not ry:
+        new_lat = np.linspace(lat[0], lat[-1], lat.size)
+        warnings.warn(f"{fmt}: latitude com espaçamento irregular (grade não uniforme, como a gaussiana do BESM ou a do oceano global); "
+                      f"interpolada linearmente para {abs(new_lat[1]-new_lat[0]):.4f}°", stacklevel=3)
+        out = np.empty(data.shape[:2] + (new_lat.size, lon.size), "f4")
+        for it in range(data.shape[0]):
+            for iz in range(data.shape[1]):
+                for ix in range(lon.size):
+                    col = data[it, iz, :, ix]
+                    ok = np.isfinite(col)
+                    out[it, iz, :, ix] = (np.interp(new_lat, lat[ok], col[ok], left=np.nan, right=np.nan)
+                                          if ok.sum() > 1 else np.nan)
+        data, lat = out, new_lat
+        dy = float(new_lat[1] - new_lat[0]) if new_lat.size > 1 else dy
+    return data, lat, lon, abs(dx), abs(dy)
+
+
+# ------------------------------------------------------ info da grade ---
+
+def grid_info(f: Field, undef=None) -> dict:
+    """Descrição completa da grade, usada nos cabeçalhos de txt/geojson/aux.xml."""
+    dx, rx = f.spacing(f.lon, "lon")
+    dy, ry = f.spacing(f.lat, "lat")
+    info = {
+        "variavel": f.name, "nome_longo": f.long_name, "unidade": f.units or None,
+        "origem": " ".join(os.path.basename(u) for u in str(f.ds.attrs.get("source_url", "")).split())
+                  or os.path.basename(f.path),
+        "crs": "EPSG:4326 (WGS 84, graus de latitude/longitude)",
+        "nx": int(f.lon.size), "ny": int(f.lat.size),
+        "lon_min": round(float(f.lon.min()), 6), "lon_max": round(float(f.lon.max()), 6),
+        "lat_min": round(float(f.lat.min()), 6), "lat_max": round(float(f.lat.max()), 6),
+        "dx": round(abs(dx), 8) if f.lon.size > 1 else None,
+        "dy": round(abs(dy), 8) if f.lat.size > 1 else None,
+        "grade_regular": bool(rx and ry),
+        "referencia": "centro das células",
+        "undef": undef,
+    }
+    if f.times is not None and not f.fixed:
+        info["tempos"] = {"n": f.nt, "inicio": f.times[0].isoformat(), "fim": f.times[-1].isoformat(),
+                          "passo": _grads_incr(f.times) if f.nt > 1 else None}
+    else:
+        info["tempos"] = {"n": f.nt, "fixo": True}
+    if f.has_z:
+        info["niveis"] = {"n": f.nz, "unidade": f.level_units or None,
+                          "valores": [float(v) for v in f.levels]}
+    if not ry:
+        info["lat_valores"] = [round(float(v), 6) for v in f.lat]
+    if not rx:
+        info["lon_valores"] = [round(float(v), 6) for v in f.lon]
+    return info
+
+
+# ------------------------------------------------------------- GrADS ---
+
+def _grads_time(t: pd.Timestamp) -> str:
+    mon = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+    return f"{t.hour:02d}:{t.minute:02d}Z{t.day:02d}{mon[t.month-1]}{t.year:04d}"
+
+
+def _grads_incr(times: pd.DatetimeIndex) -> str:
+    if times is None or len(times) < 2:
+        return "1dy"
+    d = np.diff(times.values).astype("timedelta64[m]").astype(int)
+    step = int(np.median(d))
+    if not np.all(d == step):
+        if all(27 * 1440 <= x <= 31 * 1440 for x in d):
+            return "1mo"
+        warnings.warn("tempo com passo irregular; o .ctl usa o passo mediano", stacklevel=3)
+    if step % 1440 == 0:
+        return f"{step // 1440}dy"
+    if step % 60 == 0:
+        return f"{step // 60}hr"
+    return f"{step}mn"
+
+
+def _def_axis(name: str, vals: np.ndarray) -> str:
+    """Linha xdef/ydef/zdef. zdef sempre em 'levels' (os níveis raramente são lineares)."""
+    if name == "zdef":
+        return f"zdef {vals.size} levels " + " ".join(f"{v:g}" for v in vals)
+    if vals.size == 1:
+        return f"{name} 1 levels {vals[0]:.6f}"
+    d = np.diff(vals)
+    if np.allclose(d, d.mean(), rtol=1e-4, atol=1e-7):
+        return f"{name} {vals.size} linear {vals[0]:.6f} {float(d.mean()):.8f}"
+    lines, row = [f"{name} {vals.size} levels"], []
+    for v in vals:
+        row.append(f"{v:.6f}")
+        if len(row) == 8:
+            lines.append(" ".join(row)); row = []
+    if row:
+        lines.append(" ".join(row))
+    return "\n".join(lines)
+
+
+def to_grads(f: Field, base: str, undef: float | None = None) -> list[str]:
+    undef = float(undef if undef is not None else f.attrs.get("_FillValue", 1e20) or 1e20)
+    data = np.where(np.isfinite(f.data), f.data, undef).astype("<f4")
+    bin_path, ctl_path = base + ".bin", base + ".ctl"
+    data.tofile(bin_path)  # ordem (t, z, y, x), y de sul para norte, x de oeste para leste
+    gname = "".join(c for c in f.name.lower() if c.isalnum())[:15] or "var"
+    if f.times is not None and not f.fixed:
+        t0, incr = _grads_time(f.times[0]), _grads_incr(f.times)
+    else:
+        t0, incr = "00:00Z01JAN2000", "1dy"
+    z = (_def_axis("zdef", f.levels) if f.has_z else "zdef 1 levels 1")
+    desc = f"{f.long_name}" + (f" [{f.units}]" if f.units else "")
+    ctl = [
+        f"dset ^{os.path.basename(bin_path)}",
+        f"title {desc} - gerado por sismom_subset.py de {grid_info(f)['origem']}",
+        f"undef {undef:g}",
+        "options little_endian",
+        _def_axis("xdef", f.lon),
+        _def_axis("ydef", f.lat),
+        z,
+        f"tdef {f.nt} linear {t0} {incr}",
+        "vars 1",
+        f"{gname} {f.nz if f.has_z else 0} 99 {desc}",
+        "endvars",
+    ]
+    if f.has_z:
+        ctl.insert(1, f"* níveis ({f.level_units}): " + " ".join(f"{v:g}" for v in f.levels))
+    with open(ctl_path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(ctl) + "\n")
+    return [ctl_path, bin_path]
+
+
+# ------------------------------------------------------- binário bruto ---
+
+def to_bin(f: Field, base: str, undef: float | None = None) -> list[str]:
+    undef = float(undef if undef is not None else f.attrs.get("_FillValue", 1e20) or 1e20)
+    data = np.where(np.isfinite(f.data), f.data, undef).astype("<f4")
+    if not f.has_z:
+        data = data[:, 0]
+    data.tofile(base + "_raw.bin")
+    meta = {
+        "variable": f.name, "long_name": f.long_name, "units": f.units,
+        "dtype": "float32", "byte_order": "little_endian", "array_order": "C (último índice varia mais rápido)",
+        "dims": ["time"] + (["level"] if f.has_z else []) + ["lat", "lon"],
+        "shape": list(data.shape), "undef": undef,
+        "lat": [round(float(x), 6) for x in f.lat], "lon": [round(float(x), 6) for x in f.lon],
+        "time": [t.isoformat() for t in f.times] if f.times is not None else None,
+        "levels": [float(x) for x in f.levels] if f.has_z else None,
+        "level_units": f.level_units or None,
+        "source": os.path.basename(f.path),
+        "leitura_python": f"np.fromfile('{os.path.basename(base)}_raw.bin', '<f4').reshape({tuple(data.shape)})",
+    }
+    with open(base + "_raw.json", "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, ensure_ascii=False, indent=1)
+    return [base + "_raw.bin", base + "_raw.json"]
+
+
+# ------------------------------------------------------------- rasters ---
+
+def _rasterio():
+    try:
+        import rasterio
+        from rasterio.transform import from_origin
+    except ImportError:
+        raise ConvertError("GeoTIFF/COG/WMS requerem o pacote rasterio (pip install rasterio). "
+                           "Sem ele, use o formato asc.")
+    return rasterio, from_origin
+
+
+def _slice_suffix(f: Field, it: int, iz: int) -> str:
+    """Sufixo de uma imagem: _AAAAMMDDHH[_nível] (ex.: _2026121500_850, _fixo_9p005)."""
+    return f"_{f.time_label(it)}" + (f"_{f.level_label(iz)}" if f.has_z else "")
+
+
+def _slice_time(f: Field, it: int) -> str:
+    return f.times[it].isoformat() if f.times is not None and not f.fixed else "fixo"
+
+
+def _write_geotiff(path: str, grid: np.ndarray, f: Field, it: int, iz: int, transform,
+                   undef: float, cog: bool = False):
+    """Grava UMA imagem (um tempo, um nível) como GeoTIFF ou Cloud Optimized GeoTIFF."""
+    rasterio, _ = _rasterio()
+    ny, nx = grid.shape
+    opts = dict(driver="GTiff", height=ny, width=nx, count=1, dtype="float32", crs="EPSG:4326",
+                transform=transform, nodata=undef, compress="deflate")
+    if cog:
+        # driver COG do GDAL: blocos 256x256, overviews internas e cabeçalho no início do arquivo
+        opts.update(driver="COG", blocksize=256, overviews="auto", resampling="average",
+                    predictor="yes")
+    else:
+        opts.update(tiled=ny >= 256 and nx >= 256)
+    with rasterio.open(path, "w", **opts) as dst:
+        dst.write(grid[None])
+        tags = {"variable": f.name, "long_name": f.long_name, "units": f.units,
+                "time": _slice_time(f, it), "source": grid_info(f)["origem"]}
+        if f.has_z:
+            tags.update(level=f"{f.levels[iz]:g}", level_units=f.level_units)
+        dst.update_tags(**tags)
+        dst.update_tags(1, **tags)
+        desc = f.time_label(it) + (f" {f.levels[iz]:g} {f.level_units}" if f.has_z else "")
+        dst.set_band_description(1, f"{f.name} {desc}")
+        if f.units:
+            dst.set_band_unit(1, f.units)
+
+
+def _raster_slices(f: Field, fmt: str, undef: float):
+    """Gera (it, iz, grade norte->sul com undef, transform, (lat, lon, dx, dy))."""
+    _, from_origin = _rasterio()
+    data, lat, lon, dx, dy = _regular_grid(f, fmt)
+    transform = from_origin(lon[0] - dx / 2, lat[-1] + dy / 2, dx, dy)
+    for it in range(f.nt):
+        for iz in range(f.nz):
+            grid = data[it, iz][::-1]  # norte em cima
+            yield it, iz, np.where(np.isfinite(grid), grid, undef).astype("f4"), transform, (lat, lon, dx, dy)
+
+
+def to_tif(f: Field, base: str, undef: float | None = None) -> list[str]:
+    """GeoTIFF: uma imagem por tempo e nível (base_AAAAMMDDHH[_nível].tif)."""
+    undef = float(undef if undef is not None else -9999.0)
+    out = []
+    for it, iz, grid, transform, _ in _raster_slices(f, "tif", undef):
+        path = base + _slice_suffix(f, it, iz) + ".tif"
+        _write_geotiff(path, grid, f, it, iz, transform, undef)
+        out.append(path)
+    return out
+
+
+def to_cog(f: Field, base: str, undef: float | None = None) -> list[str]:
+    """Cloud Optimized GeoTIFF: uma imagem por tempo e nível (base_AAAAMMDDHH[_nível]_cog.tif)."""
+    undef = float(undef if undef is not None else -9999.0)
+    out = []
+    for it, iz, grid, transform, _ in _raster_slices(f, "cog", undef):
+        path = base + _slice_suffix(f, it, iz) + "_cog.tif"
+        _write_geotiff(path, grid, f, it, iz, transform, undef, cog=True)
+        out.append(path)
+    return out
+
+
+def to_asc(f: Field, base: str, undef: float | None = None) -> list[str]:
+    data, lat, lon, dx, dy = _regular_grid(f, "asc")
+    undef = float(undef if undef is not None else -9999.0)
+    out = []
+    for it in range(f.nt):
+        for iz in range(f.nz):
+            sfx = f"_{f.time_label(it)}" + (f"_{f.level_label(iz)}" if f.has_z else "")
+            path = f"{base}{sfx}.asc"
+            grid = data[it, iz][::-1]
+            grid = np.where(np.isfinite(grid), grid, undef)
+            head = [f"ncols {lon.size}", f"nrows {lat.size}",
+                    f"xllcorner {lon[0] - dx / 2:.6f}", f"yllcorner {lat[0] - dy / 2:.6f}"]
+            head += ([f"cellsize {dx:.8f}"] if abs(dx - dy) < 1e-6 * max(dx, dy)
+                     else [f"dx {dx:.8f}", f"dy {dy:.8f}"])
+            head.append(f"NODATA_value {undef:g}")
+            with open(path, "w") as fh:
+                fh.write("\n".join(head) + "\n")
+                np.savetxt(fh, grid, fmt="%.6g")
+            with open(path[:-4] + ".prj", "w") as fh:
+                fh.write(WGS84_WKT)
+            # metadados no padrão GDAL (QGIS mostra em Propriedades > Informação)
+            md = {"variavel": f.name, "nome_longo": f.long_name, "unidade": f.units,
+                  "tempo": f.times[it].isoformat() if f.times is not None and not f.fixed else "fixo",
+                  "origem": os.path.basename(f.path)}
+            if f.has_z:
+                md.update(nivel=f"{f.levels[iz]:g}", nivel_unidade=f.level_units)
+            from xml.sax.saxutils import escape
+            items = "".join(f'<MDI key="{k}">{escape(str(v))}</MDI>' for k, v in md.items())
+            with open(path + ".aux.xml", "w", encoding="utf-8") as fh:
+                fh.write(f"<PAMDataset><Metadata>{items}</Metadata>"
+                         f'<PAMRasterBand band="1"><Description>{escape(f.long_name)}</Description>'
+                         f"<UnitType>{escape(f.units)}</UnitType><Metadata>{items}</Metadata>"
+                         f"</PAMRasterBand></PAMDataset>\n")
+            out += [path, path[:-4] + ".prj", path + ".aux.xml"]
+    return out
+
+
+def _grid_header(f: Field, undef, titulo: str) -> list[str]:
+    """Linhas '#' com a descrição completa da grade (usadas no txt e no csv)."""
+    g = grid_info(f, undef)
+    L = [f"# SisMOM - {titulo} gerado por sismom_subset.py",
+         f"# origem: {g['origem']}",
+         f"# variavel: {g['variavel']}",
+         f"# nome_longo: {g['nome_longo']}",
+         f"# unidade: {g['unidade'] or '-'}",
+         f"# crs: {g['crs']}",
+         f"# grade: {'regular' if g['grade_regular'] else 'irregular (ver lat_valores/lon_valores)'}",
+         f"# nx (colunas): {g['nx']}",
+         f"# ny (linhas): {g['ny']}",
+         f"# lon_min: {g['lon_min']}   lon_max: {g['lon_max']}   dx: {g['dx'] if g['dx'] is not None else '- (1 ponto)'}",
+         f"# lat_min: {g['lat_min']}   lat_max: {g['lat_max']}   dy: {g['dy'] if g['dy'] is not None else '- (1 ponto)'}",
+         "# coordenadas: centro das células",
+         f"# undef: {'vazio' if undef is None else f'{undef:g}'}"]
+    t = g["tempos"]
+    L.append(f"# tempos: {t['n']}" + ("  (campo fixo)" if t.get("fixo") else
+                                     f"   inicio: {t['inicio']}   fim: {t['fim']}   passo: {t['passo'] or '-'}"))
+    if f.has_z:
+        L.append(f"# niveis ({g['niveis']['unidade'] or '-'}): " + " ".join(f"{v:g}" for v in f.levels))
+    if not g["grade_regular"]:
+        L.append("# lat_valores (N->S): " + " ".join(f"{v:.6f}" for v in f.lat[::-1]))
+        L.append("# lon_valores (W->E): " + " ".join(f"{v:.6f}" for v in f.lon))
+    return L
+
+
+def to_txt(f: Field, base: str, undef: float | None = None) -> list[str]:
+    """ASCII com cabeçalho completo da grade (linhas '#') e um bloco por tempo/nível.
+    Mantém a grade original (sem interpolar); linhas de norte para sul."""
+    undef = float(undef if undef is not None else -9999.0)
+    g = grid_info(f, undef)
+    L = _grid_header(f, undef, "recorte em ASCII")
+    L.append("# ordem: linhas de norte para sul (1a linha = lat_max), colunas de oeste para leste")
+    L.append(f"# blocos: {f.nt * f.nz}, cada um com {g['ny']} linhas x {g['nx']} colunas, "
+             "precedido por uma linha '# bloco ...'")
+    path = base + ".txt"
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(L) + "\n")
+        k = 0
+        for it in range(f.nt):
+            for iz in range(f.nz):
+                k += 1
+                lab = [f"# bloco {k}"]
+                if f.times is not None and not f.fixed:
+                    lab.append(f"tempo: {f.times[it].isoformat()}")
+                if f.has_z:
+                    lab.append(f"nivel: {f.levels[iz]:g} {f.level_units}")
+                fh.write("   ".join(lab) + "\n")
+                grid = f.data[it, iz][::-1]
+                np.savetxt(fh, np.where(np.isfinite(grid), grid, undef), fmt="%.6g")
+    return [path]
+
+
+# ------------------------------------------------------------- tabelas ---
+
+CSV_HEADER = True  # linhas '#' com a grade antes da linha de colunas (--csv-sem-cabecalho desliga)
+
+
+def to_csv(f: Field, base: str, undef: float | None = None) -> list[str]:
+    nt, nz, ny, nx = f.data.shape
+    t = (np.repeat(np.array([x.isoformat() for x in f.times]), nz * ny * nx)
+         if f.times is not None and not f.fixed else None)
+    cols = {}
+    if t is not None:
+        cols["time"] = t
+    if f.has_z:
+        cols[f"level_{f.level_units or 'z'}"] = np.tile(np.repeat(f.levels, ny * nx), nt)
+    cols["lat"] = np.tile(np.repeat(f.lat, nx), nt * nz).round(6)
+    cols["lon"] = np.tile(f.lon, nt * nz * ny).round(6)
+    cols[f.name] = f.data.ravel()
+    df = pd.DataFrame(cols)
+    path = base + ".csv"
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        if CSV_HEADER:
+            L = _grid_header(f, undef, "recorte em CSV")
+            L += [f"# linhas de dados: {len(df)} (uma por tempo{'/nível' if f.has_z else ''}/ponto de grade)",
+                  "# colunas: " + ", ".join(df.columns),
+                  "# leitura: pandas.read_csv(arquivo, comment='#')"]
+            fh.write("\n".join(L) + "\n")
+        df.to_csv(fh, index=False, na_rep="" if undef is None else f"{undef:g}", float_format="%.6g")
+    return [path]
+
+
+def to_geojson(f: Field, base: str, undef: float | None = None) -> list[str]:
+    ny, nx = f.lat.size, f.lon.size
+    if ny * nx > 200_000:
+        raise ConvertError(f"geojson: {ny*nx:,} pontos é demais para GeoJSON; use tif ou csv")
+    labels = [f.time_label(it) + (f"_{f.level_label(iz)}" if f.has_z else "")
+              for it in range(f.nt) for iz in range(f.nz)]
+    flat = f.data.reshape(-1, ny, nx)
+    feats = []
+    for j in range(ny):
+        for i in range(nx):
+            vals = flat[:, j, i]
+            props = {"lat": round(float(f.lat[j]), 6), "lon": round(float(f.lon[i]), 6)}
+            props.update({k: (None if not np.isfinite(v) else round(float(v), 6))
+                          for k, v in zip(labels, vals)})
+            feats.append({"type": "Feature",
+                          "geometry": {"type": "Point",
+                                       "coordinates": [round(float(f.lon[i]), 6), round(float(f.lat[j]), 6)]},
+                          "properties": props})
+    g = grid_info(f, None)
+    g["undef"] = "null (valor ausente)"
+    g["propriedades"] = ("cada ponto tem lat, lon e um valor por tempo/nível; a chave é "
+                         "AAAAMMDDHH[_nível] (ex.: 2026121500 ou 2026121500_850)")
+    g["chaves"] = labels
+    fc = {"type": "FeatureCollection", "name": f.name,
+          "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}},
+          "bbox": [g["lon_min"], g["lat_min"], g["lon_max"], g["lat_max"]],
+          "grid": g,
+          "features": feats}
+    path = base + ".geojson"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(fc, fh, ensure_ascii=False)
+    return [path]
+
+
+# ------------------------------------------- metadados XML (ISO 19139) ---
+
+def _iso19139(f: Field, it: int, iz: int, grid: np.ndarray, bounds, image: str, fmt_name: str,
+              undef: float) -> str:
+    """Metadados ISO 19115/19139 de UMA imagem (um tempo, um nível)."""
+    from xml.sax.saxutils import escape as e
+    import uuid
+    a = f.ds.attrs
+    g = grid_info(f)
+    west, south, east, north = bounds
+    ok = grid[np.isfinite(grid) & (grid != undef)]
+    vmin, vmax = (float(ok.min()), float(ok.max())) if ok.size else (None, None)
+    when = _slice_time(f, it)
+    lev = f"{f.levels[iz]:g} {f.level_units}".strip() if f.has_z else ""
+    title = f"{f.long_name} ({f.name})" + (f" - {when}" if when != "fixo" else "") + (f" - {lev}" if lev else "")
+    realm = str(a.get("realm", "")).lower()
+    topic = "oceans" if "ocean" in realm or "seaice" in realm else "climatologyMeteorologyAtmosphere"
+    CL = "http://standards.iso.org/iso/19139/resources/gmxCodelists.xml#"
+    cs = lambda s: f"<gco:CharacterString>{e(str(s))}</gco:CharacterString>"
+    code = lambda el, v: f'<gmd:{el} codeList="{CL}{el}" codeListValue="{v}">{v}</gmd:{el}>'
+    abstract = (f"Recorte de {f.long_name} [{f.units or '-'}] do SisMOM (CPTEC/INPE), modelo "
+                f"{a.get('source_id', '?')}, experimento {a.get('experiment_id', '?')}, membro "
+                f"{a.get('variant_label', '?')}. Tempo: {when}." + (f" Nível: {lev}." if lev else "")
+                + f" Arquivo de origem: {g['origem']}. Gerado por sismom_subset.py.")
+    contact = a.get("contact")
+    party = (f"<gmd:CI_ResponsibleParty><gmd:organisationName>{cs(a.get('institution', 'INPE'))}"
+             "</gmd:organisationName>"
+             + (f"<gmd:contactInfo><gmd:CI_Contact><gmd:address><gmd:CI_Address><gmd:electronicMailAddress>"
+                f"{cs(contact)}</gmd:electronicMailAddress></gmd:CI_Address></gmd:address></gmd:CI_Contact>"
+                "</gmd:contactInfo>" if contact else "")
+             + f"<gmd:role>{code('CI_RoleCode', 'pointOfContact')}</gmd:role></gmd:CI_ResponsibleParty>")
+    dims = ""
+    for name, size, res in (("column", grid.shape[1], g["dx"]), ("row", grid.shape[0], g["dy"])):
+        dims += (f"<gmd:axisDimensionProperties><gmd:MD_Dimension><gmd:dimensionName>"
+                 f"{code('MD_DimensionNameTypeCode', name)}</gmd:dimensionName><gmd:dimensionSize>"
+                 f"<gco:Integer>{size}</gco:Integer></gmd:dimensionSize>"
+                 + (f'<gmd:resolution><gco:Measure uom="deg">{abs((east-west)/grid.shape[1] if name == "column" else (north-south)/grid.shape[0]):.8g}</gco:Measure></gmd:resolution>'
+                    if res is not None else '<gmd:resolution gco:nilReason="inapplicable"/>')
+                 + "</gmd:MD_Dimension></gmd:axisDimensionProperties>")
+    temporal = ""
+    if when != "fixo":
+        temporal = (f'<gmd:temporalElement><gmd:EX_TemporalExtent><gmd:extent><gml:TimeInstant gml:id="t{it}">'
+                    f"<gml:timePosition>{e(when)}Z</gml:timePosition></gml:TimeInstant></gmd:extent>"
+                    "</gmd:EX_TemporalExtent></gmd:temporalElement>")
+    vertical = ""
+    if f.has_z:
+        v = f"{f.levels[iz]:g}"
+        vertical = (f"<gmd:verticalElement><gmd:EX_VerticalExtent><gmd:minimumValue><gco:Real>{v}</gco:Real>"
+                    f"</gmd:minimumValue><gmd:maximumValue><gco:Real>{v}</gco:Real></gmd:maximumValue>"
+                    f'<gmd:verticalCRS gco:nilReason="unknown"/></gmd:EX_VerticalExtent></gmd:verticalElement>')
+    band = (f"<gmd:dimension><gmd:MD_Band><gmd:descriptor>{cs(f'{f.long_name} [{f.units or chr(45)}]')}</gmd:descriptor>"
+            + (f"<gmd:maxValue><gco:Real>{vmax:.7g}</gco:Real></gmd:maxValue>"
+               f"<gmd:minValue><gco:Real>{vmin:.7g}</gco:Real></gmd:minValue>" if vmin is not None else "")
+            + "<gmd:bitsPerValue><gco:Integer>32</gco:Integer></gmd:bitsPerValue></gmd:MD_Band></gmd:dimension>")
+    created = str(a.get("creation_date", "")) or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    url = str(a.get("source_url", "")).split()
+    online = "".join(
+        f"<gmd:onLine><gmd:CI_OnlineResource><gmd:linkage><gmd:URL>{e(u)}</gmd:URL></gmd:linkage>"
+        f"<gmd:description>{cs('arquivo de origem no servidor do SisMOM')}</gmd:description>"
+        "</gmd:CI_OnlineResource></gmd:onLine>" for u in url)
+    lic = a.get("license")
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<gmd:MD_Metadata xmlns:gmd="http://www.isotc211.org/2005/gmd" xmlns:gco="http://www.isotc211.org/2005/gco" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.isotc211.org/2005/gmd http://schemas.opengis.net/iso/19139/20070417/gmd/gmd.xsd">
+ <gmd:fileIdentifier>{cs(uuid.uuid5(uuid.NAMESPACE_URL, g['origem'] + image))}</gmd:fileIdentifier>
+ <gmd:language><gmd:LanguageCode codeList="http://www.loc.gov/standards/iso639-2/" codeListValue="por">por</gmd:LanguageCode></gmd:language>
+ <gmd:characterSet>{code('MD_CharacterSetCode', 'utf8')}</gmd:characterSet>
+ <gmd:hierarchyLevel>{code('MD_ScopeCode', 'dataset')}</gmd:hierarchyLevel>
+ <gmd:contact>{party}</gmd:contact>
+ <gmd:dateStamp><gco:DateTime>{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%S}Z</gco:DateTime></gmd:dateStamp>
+ <gmd:metadataStandardName>{cs('ISO 19115:2003/19139')}</gmd:metadataStandardName>
+ <gmd:metadataStandardVersion>{cs('1.0')}</gmd:metadataStandardVersion>
+ <gmd:spatialRepresentationInfo><gmd:MD_GridSpatialRepresentation>
+  <gmd:numberOfDimensions><gco:Integer>2</gco:Integer></gmd:numberOfDimensions>
+  {dims}
+  <gmd:cellGeometry>{code('MD_CellGeometryCode', 'area')}</gmd:cellGeometry>
+  <gmd:transformationParameterAvailability><gco:Boolean>true</gco:Boolean></gmd:transformationParameterAvailability>
+ </gmd:MD_GridSpatialRepresentation></gmd:spatialRepresentationInfo>
+ <gmd:referenceSystemInfo><gmd:MD_ReferenceSystem><gmd:referenceSystemIdentifier><gmd:RS_Identifier>
+  <gmd:code>{cs('EPSG:4326')}</gmd:code><gmd:codeSpace>{cs('EPSG')}</gmd:codeSpace>
+ </gmd:RS_Identifier></gmd:referenceSystemIdentifier></gmd:MD_ReferenceSystem></gmd:referenceSystemInfo>
+ <gmd:identificationInfo><gmd:MD_DataIdentification>
+  <gmd:citation><gmd:CI_Citation>
+   <gmd:title>{cs(title)}</gmd:title>
+   <gmd:date><gmd:CI_Date><gmd:date><gco:DateTime>{e(created.rstrip('Z'))}</gco:DateTime></gmd:date><gmd:dateType>{code('CI_DateTypeCode', 'creation')}</gmd:dateType></gmd:CI_Date></gmd:date>
+   <gmd:identifier><gmd:MD_Identifier><gmd:code>{cs(image)}</gmd:code></gmd:MD_Identifier></gmd:identifier>
+  </gmd:CI_Citation></gmd:citation>
+  <gmd:abstract>{cs(abstract)}</gmd:abstract>
+  <gmd:pointOfContact>{party}</gmd:pointOfContact>
+  <gmd:descriptiveKeywords><gmd:MD_Keywords>
+   <gmd:keyword>{cs('SisMOM')}</gmd:keyword><gmd:keyword>{cs(f.name)}</gmd:keyword><gmd:keyword>{cs(a.get('source_id', ''))}</gmd:keyword><gmd:keyword>{cs(a.get('table_id', ''))}</gmd:keyword>
+  </gmd:MD_Keywords></gmd:descriptiveKeywords>
+  {f"<gmd:resourceConstraints><gmd:MD_LegalConstraints><gmd:otherConstraints>{cs(lic)}</gmd:otherConstraints></gmd:MD_LegalConstraints></gmd:resourceConstraints>" if lic else ""}
+  <gmd:spatialRepresentationType>{code('MD_SpatialRepresentationTypeCode', 'grid')}</gmd:spatialRepresentationType>
+  <gmd:language><gmd:LanguageCode codeList="http://www.loc.gov/standards/iso639-2/" codeListValue="por">por</gmd:LanguageCode></gmd:language>
+  <gmd:topicCategory><gmd:MD_TopicCategoryCode>{topic}</gmd:MD_TopicCategoryCode></gmd:topicCategory>
+  <gmd:extent><gmd:EX_Extent>
+   <gmd:geographicElement><gmd:EX_GeographicBoundingBox>
+    <gmd:westBoundLongitude><gco:Decimal>{west:.6f}</gco:Decimal></gmd:westBoundLongitude>
+    <gmd:eastBoundLongitude><gco:Decimal>{east:.6f}</gco:Decimal></gmd:eastBoundLongitude>
+    <gmd:southBoundLatitude><gco:Decimal>{south:.6f}</gco:Decimal></gmd:southBoundLatitude>
+    <gmd:northBoundLatitude><gco:Decimal>{north:.6f}</gco:Decimal></gmd:northBoundLatitude>
+   </gmd:EX_GeographicBoundingBox></gmd:geographicElement>
+   {temporal}
+   {vertical}
+  </gmd:EX_Extent></gmd:extent>
+ </gmd:MD_DataIdentification></gmd:identificationInfo>
+ <gmd:contentInfo><gmd:MD_CoverageDescription>
+  <gmd:attributeDescription><gco:RecordType>{e(f.name)}: float32, undef {undef:g}</gco:RecordType></gmd:attributeDescription>
+  <gmd:contentType>{code('MD_CoverageContentTypeCode', 'physicalMeasurement')}</gmd:contentType>
+  {band}
+ </gmd:MD_CoverageDescription></gmd:contentInfo>
+ <gmd:distributionInfo><gmd:MD_Distribution>
+  <gmd:distributionFormat><gmd:MD_Format><gmd:name>{cs(fmt_name)}</gmd:name><gmd:version gco:nilReason="unknown"/></gmd:MD_Format></gmd:distributionFormat>
+  <gmd:transferOptions><gmd:MD_DigitalTransferOptions>{online or '<gmd:offLine gco:nilReason="unknown"/>'}</gmd:MD_DigitalTransferOptions></gmd:transferOptions>
+ </gmd:MD_Distribution></gmd:distributionInfo>
+ <gmd:dataQualityInfo><gmd:DQ_DataQuality>
+  <gmd:scope><gmd:DQ_Scope><gmd:level>{code('MD_ScopeCode', 'dataset')}</gmd:level></gmd:DQ_Scope></gmd:scope>
+  <gmd:lineage><gmd:LI_Lineage><gmd:statement>{cs(str(a.get('history', '')).strip() or 'recorte gerado por sismom_subset.py')}</gmd:statement></gmd:LI_Lineage></gmd:lineage>
+ </gmd:DQ_DataQuality></gmd:dataQualityInfo>
+</gmd:MD_Metadata>
+"""
+
+
+def _bounds(lat, lon, dx, dy):
+    return (float(lon[0] - dx / 2), float(lat[0] - dy / 2), float(lon[-1] + dx / 2), float(lat[-1] + dy / 2))
+
+
+def to_xml(f: Field, base: str, undef: float | None = None) -> list[str]:
+    """Metadados ISO 19115/19139: um .xml por tempo e nível, com o mesmo nome das imagens."""
+    undef = float(undef if undef is not None else -9999.0)
+    out = []
+    for it, iz, grid, _, (lat, lon, dx, dy) in _raster_slices(f, "xml", undef):
+        sfx = _slice_suffix(f, it, iz)
+        path = base + sfx + ".xml"
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(_iso19139(f, it, iz, grid, _bounds(lat, lon, dx, dy),
+                               os.path.basename(base + sfx), "GeoTIFF / Cloud Optimized GeoTIFF", undef))
+        out.append(path)
+    return out
+
+
+# ------------------------------------------------- pacote para WMS ---
+
+def _zdef(f: Field) -> float:
+    """Nível padrão das camadas WMS: o mais próximo da superfície."""
+    pres = (f.level_units or "").lower() in ("hpa", "pa", "mb", "mbar")
+    return float(f.levels.max() if pres else f.levels.min())
+
+
+RAMP = ["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"]  # viridis, 5 paradas
+
+
+def _ramp_stops(vmin: float, vmax: float):
+    if not np.isfinite(vmin) or not np.isfinite(vmax):
+        vmin, vmax = 0.0, 1.0
+    if vmax <= vmin:
+        vmax = vmin + 1.0
+    return [(vmin + (vmax - vmin) * k / (len(RAMP) - 1), c) for k, c in enumerate(RAMP)]
+
+
+def to_wms(f: Field, base: str, undef: float | None = None) -> list[str]:
+    """Pasta pronta para publicar via WMS, com dimensões TIME e ELEVATION:
+    COGs (um por tempo e nível), metadados ISO 19139, mapfile do MapServer com
+    índice de tiles, configuração de ImageMosaic + SLD + script REST do GeoServer."""
+    undef = float(undef if undef is not None else -9999.0)
+    from xml.sax.saxutils import escape as e
+    root = base + "_wms"
+    img_dir, md_dir = os.path.join(root, "imagens"), os.path.join(root, "metadados")
+    os.makedirs(img_dir, exist_ok=True)
+    os.makedirs(md_dir, exist_ok=True)
+    # nome da camada: fonte_variável_tabela_rodada (o que vem antes da área no nome do recorte)
+    stem = re.split(r"_lat-?\d|_lon-?\d", os.path.basename(base))[0]
+    layer = re.sub(r"_+", "_", re.sub(r"[^A-Za-z0-9_]", "_", stem)).strip("_").lower()[:60] or f.name
+    a = f.ds.attrs
+    has_t = f.times is not None and not f.fixed
+    minutes = has_t and any(t.minute for t in f.times)
+    tfmt, tdig = ("%Y%m%d%H%M", 12) if minutes else ("%Y%m%d%H", 10)
+    feats, vmin, vmax = [], np.inf, -np.inf
+    n = 0
+    for it, iz, grid, transform, (lat, lon, dx, dy) in _raster_slices(f, "wms", undef):
+        name = f.name + (f"_t{f.times[it]:{tfmt}}" if has_t else "") + (f"_z{f.levels[iz]:g}" if f.has_z else "")
+        path = os.path.join(img_dir, name + ".tif")
+        _write_geotiff(path, grid, f, it, iz, transform, undef, cog=True)
+        bnds = _bounds(lat, lon, dx, dy)
+        with open(os.path.join(md_dir, name + ".xml"), "w", encoding="utf-8") as fh:
+            fh.write(_iso19139(f, it, iz, grid, bnds, name, "Cloud Optimized GeoTIFF", undef))
+        ok = grid[grid != undef]
+        if ok.size:
+            vmin, vmax = min(vmin, float(ok.min())), max(vmax, float(ok.max()))
+        w, s, E, N = bnds
+        props = {"location": f"imagens/{name}.tif"}
+        if has_t:
+            props["time"] = f"{f.times[it]:%Y-%m-%dT%H:%M:%S}Z"
+        if f.has_z:
+            props["elevation"] = float(f.levels[iz])
+        feats.append({"type": "Feature", "properties": props,
+                      "geometry": {"type": "Polygon", "coordinates": [[[w, s], [E, s], [E, N], [w, N], [w, s]]]}})
+        n += 1
+    w, s, E, N = bnds
+    stops = _ramp_stops(vmin, vmax)
+    title = f"{f.long_name} [{f.units or '-'}] - {a.get('source_id', 'SisMOM')}"
+    units_z = f.level_units or "level"
+
+    # ---- índice de tiles (MapServer) ----
+    idx = os.path.join(root, f"indice_{layer}.geojson")
+    with open(idx, "w", encoding="utf-8") as fh:
+        json.dump({"type": "FeatureCollection", "features": feats}, fh)
+
+    # ---- extensões das dimensões ----
+    if has_t:
+        iso = [f"{t:%Y-%m-%dT%H:%M:%S}Z" for t in f.times]
+        d = np.diff(f.times.values).astype("timedelta64[s]").astype(int) if f.nt > 1 else np.array([])
+        if f.nt > 2 and np.all(d == d[0]):
+            sec = int(d[0])
+            period = (f"P{sec // 86400}D" if sec % 86400 == 0 else
+                      f"PT{sec // 3600}H" if sec % 3600 == 0 else f"PT{sec // 60}M")
+            t_extent = f"{iso[0]}/{iso[-1]}/{period}"
+        else:
+            t_extent = ",".join(iso)
+    z_extent = ",".join(f"{v:g}" for v in f.levels) if f.has_z else ""
+
+    # ---- mapfile do MapServer ----
+    md_t = (f'      "wms_timeitem" "time"\n      "wms_timeextent" "{t_extent}"\n'
+            f'      "wms_timedefault" "{iso[0]}"\n') if has_t else ""
+    md_z = (f'      "wms_dimensionlist" "elevation"\n      "wms_elevation_item" "elevation"\n'
+            f'      "wms_elevation_extent" "{z_extent}"\n      "wms_elevation_units" "{units_z}"\n'
+            f'      "wms_elevation_default" "{_zdef(f):g}"\n') if f.has_z else ""
+    classes = ""
+    for (v0, c0), (v1, c1) in zip(stops[:-1], stops[1:]):
+        rgb0 = " ".join(str(int(c0[i:i + 2], 16)) for i in (1, 3, 5))
+        rgb1 = " ".join(str(int(c1[i:i + 2], 16)) for i in (1, 3, 5))
+        classes += (f'    CLASS\n      NAME "{v0:.4g} a {v1:.4g}"\n      EXPRESSION ([pixel] >= {v0:.8g} AND [pixel] <= {v1:.8g})\n'
+                    f"      STYLE\n        COLORRANGE {rgb0} {rgb1}\n        DATARANGE {v0:.8g} {v1:.8g}\n"
+                    f'        RANGEITEM "pixel"\n      END\n    END\n')
+    # uma camada extra por nível (só TIME), para clientes que não enviam ELEVATION (ex.: QGIS)
+    per_level = ""
+    if f.has_z:
+        for v in f.levels:
+            lv = f"{v:g}".replace(".", "p").replace("-", "m")
+            per_level += f"""  LAYER
+    NAME "indice_{layer}_{lv}"
+    TYPE POLYGON
+    STATUS OFF
+    CONNECTIONTYPE OGR
+    CONNECTION "indice_{layer}.geojson"
+    FILTER ([elevation] = {v:.10g})
+    METADATA
+      "wms_enable_request" "!*"
+    END
+    PROJECTION
+      "init=epsg:4326"
+    END
+  END
+  LAYER
+    NAME "{layer}_{lv}"
+    GROUP "{layer}_niveis"
+    TYPE RASTER
+    STATUS ON
+    TILEINDEX "indice_{layer}_{lv}"
+    TILEITEM "location"
+    PROJECTION
+      "init=epsg:4326"
+    END
+    METADATA
+      "wms_title" "{e(title)} - {v:g} {units_z}"
+      "wms_group_title" "{e(title)} - por nível"
+      "wms_srs" "EPSG:4326 EPSG:3857 EPSG:4674"
+      "wms_extent" "{w:.6f} {s:.6f} {E:.6f} {N:.6f}"
+{md_t}    END
+    PROCESSING "NODATA={undef:g}"
+    PROCESSING "RESAMPLE=NEAREST"
+{classes}  END
+"""
+    mapfile = os.path.join(root, f"{layer}.map")
+    with open(mapfile, "w", encoding="utf-8") as fh:
+        fh.write(f"""# Mapfile do MapServer gerado por sismom_subset.py ({grid_info(f)['origem']})
+# Teste:  map2img -m {layer}.map -l {layer} -o teste.png
+# WMS:    http://SEU_SERVIDOR/cgi-bin/mapserv?map=/caminho/{layer}.map&SERVICE=WMS&REQUEST=GetCapabilities
+MAP
+  NAME "sismom_{layer}"
+  EXTENT {w:.6f} {s:.6f} {E:.6f} {N:.6f}
+  SIZE 800 600
+  UNITS DD
+  SHAPEPATH "."
+  IMAGECOLOR 255 255 255
+  PROJECTION
+    "init=epsg:4326"
+  END
+  WEB
+    METADATA
+      "wms_title" "SisMOM - {e(title)}"
+      "wms_abstract" "Recorte gerado por sismom_subset.py a partir de {grid_info(f)['origem']}"
+      "wms_onlineresource" "http://localhost/cgi-bin/mapserv?map={layer}.map&"
+      "wms_srs" "EPSG:4326 EPSG:3857 EPSG:4674"
+      "wms_enable_request" "*"
+      "wms_feature_info_mime_type" "text/plain"
+    END
+  END
+  LEGEND
+    STATUS OFF
+    KEYSIZE 20 12
+  END
+  LAYER
+    NAME "indice_{layer}"
+    TYPE POLYGON
+    STATUS OFF
+    CONNECTIONTYPE OGR
+    CONNECTION "indice_{layer}.geojson"
+    METADATA
+      "wms_enable_request" "!*"
+    END
+    PROJECTION
+      "init=epsg:4326"
+    END
+  END
+  LAYER
+    NAME "{layer}"
+    TYPE RASTER
+    STATUS ON
+    TILEINDEX "indice_{layer}"
+    TILEITEM "location"
+    PROJECTION
+      "init=epsg:4326"
+    END
+    METADATA
+      "wms_title" "{e(title)}"
+      "wms_srs" "EPSG:4326 EPSG:3857 EPSG:4674"
+      "wms_extent" "{w:.6f} {s:.6f} {E:.6f} {N:.6f}"
+      "wms_include_items" "all"
+{md_t}{md_z}    END
+    PROCESSING "NODATA={undef:g}"
+    PROCESSING "RESAMPLE=NEAREST"
+{classes}  END
+{per_level}END
+""")
+
+    # ---- GeoServer: ImageMosaic ----
+    schema = ["*the_geom:Polygon", "location:String"]
+    collectors = []
+    gs_files = []
+    if has_t:
+        schema.append("time:java.sql.Timestamp")
+        collectors.append("TimestampFileNameExtractorSPI[timeregex](time)")
+        p = os.path.join(img_dir, "timeregex.properties")
+        with open(p, "w") as fh:
+            fh.write(f"regex=(?<=_t)[0-9]{{{tdig}}},format={'yyyyMMddHHmm' if minutes else 'yyyyMMddHH'}\n")
+        gs_files.append(p)
+    if f.has_z:
+        schema.append("elevation:java.lang.Double")
+        collectors.append("DoubleFileNameExtractorSPI[elevationregex](elevation)")
+        p = os.path.join(img_dir, "elevationregex.properties")
+        with open(p, "w") as fh:
+            fh.write("regex=(?<=_z)(-?[0-9]+(?:\\.[0-9]+)?)\n")
+        gs_files.append(p)
+    p = os.path.join(img_dir, "indexer.properties")
+    with open(p, "w") as fh:
+        fh.write("# configuração do ImageMosaic do GeoServer (gerada por sismom_subset.py)\n"
+                 f"Name={layer}\nTypeName={layer}\nCaching=false\nAbsolutePath=false\n"
+                 f"Schema={','.join(schema)}\n"
+                 + (f"PropertyCollectors={','.join(collectors)}\n" if collectors else "")
+                 + ("TimeAttribute=time\n" if has_t else "")
+                 + ("ElevationAttribute=elevation\n" if f.has_z else ""))
+    gs_files.append(p)
+
+    sld = os.path.join(root, f"{layer}.sld")
+    entries = "\n".join(f'            <ColorMapEntry color="{c}" quantity="{v:.8g}" label="{v:.4g}"/>'
+                        for v, c in stops)
+    with open(sld, "w", encoding="utf-8") as fh:
+        fh.write(f"""<?xml version="1.0" encoding="UTF-8"?>
+<StyledLayerDescriptor version="1.0.0" xmlns="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc"
+  xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.opengis.net/sld http://schemas.opengis.net/sld/1.0.0/StyledLayerDescriptor.xsd">
+  <NamedLayer>
+    <Name>{layer}</Name>
+    <UserStyle>
+      <Name>sismom_{layer}</Name>
+      <Title>{e(title)}</Title>
+      <FeatureTypeStyle>
+        <Rule>
+          <RasterSymbolizer>
+            <Opacity>1.0</Opacity>
+            <ColorMap type="ramp">
+{entries}
+            </ColorMap>
+          </RasterSymbolizer>
+        </Rule>
+      </FeatureTypeStyle>
+    </UserStyle>
+  </NamedLayer>
+</StyledLayerDescriptor>
+""")
+
+    # nível padrão: o mais próximo da superfície (maior pressão, menor profundidade)
+    z_default = "MAXIMUM" if units_z.lower() in ("hpa", "pa", "mb", "mbar") else "MINIMUM"
+    dim_xml = ""
+    if has_t:
+        dim_xml += ("<entry key=\"time\"><dimensionInfo><enabled>true</enabled><presentation>LIST</presentation>"
+                    "<units>ISO8601</units><defaultValue><strategy>MINIMUM</strategy></defaultValue>"
+                    "</dimensionInfo></entry>")
+    if f.has_z:
+        dim_xml += (f"<entry key=\"elevation\"><dimensionInfo><enabled>true</enabled><presentation>LIST</presentation>"
+                    f"<units>{e(units_z)}</units><unitSymbol>{e(units_z)}</unitSymbol>"
+                    f"<defaultValue><strategy>{z_default}</strategy></defaultValue></dimensionInfo></entry>")
+    sh = os.path.join(root, "publicar_geoserver.sh")
+    with open(sh, "w", encoding="utf-8") as fh:
+        fh.write(f"""#!/usr/bin/env bash
+# Publica as imagens desta pasta como camada WMS no GeoServer (ImageMosaic com TIME/ELEVATION).
+# Gerado por sismom_subset.py.
+#
+# Uso (no servidor do GeoServer, ou com a pasta "imagens" visível para ele):
+#   GEOSERVER=http://localhost:8080/geoserver USUARIO=admin SENHA=geoserver ./publicar_geoserver.sh [pasta_imagens]
+# pasta_imagens: caminho da pasta "imagens" como o GeoServer a enxerga (padrão: a desta pasta).
+# Recomendado iniciar o GeoServer com -Duser.timezone=GMT.
+set -euo pipefail
+GS="${{GEOSERVER:-http://localhost:8080/geoserver}}"
+AUTH="${{USUARIO:-admin}}:${{SENHA:-geoserver}}"
+WS="${{WORKSPACE:-sismom}}"
+AQUI="$(cd "$(dirname "$0")" && pwd)"
+DIR="${{1:-$AQUI/imagens}}"
+CAMADA="{layer}"
+
+echo "workspace $WS"
+curl -s -o /dev/null -u "$AUTH" -X POST -H "Content-type: application/json" \\
+     -d "{{\\"workspace\\":{{\\"name\\":\\"$WS\\"}}}}" "$GS/rest/workspaces" || true
+
+echo "camada $CAMADA (ImageMosaic em $DIR)"
+# índice do mosaico em GeoPackage (o shapefile padrão guarda só a data, sem a hora)
+rm -f "$DIR"/sample_image.dat "$DIR/$CAMADA".properties "$DIR"/indice.gpkg*
+printf 'SPI=org.geotools.geopkg.GeoPkgDataStoreFactory\ndbtype=geopkg\ndatabase=%s/indice.gpkg\n' "$DIR" > "$DIR/datastore.properties"
+curl -sf -u "$AUTH" -X PUT -H "Content-type: text/plain" -d "$DIR" \\
+     "$GS/rest/workspaces/$WS/coveragestores/$CAMADA/external.imagemosaic?configure=all"
+
+echo "dimensões"
+curl -sf -u "$AUTH" -X PUT -H "Content-type: application/xml" \\
+     -d '<coverage><enabled>true</enabled><title>{e(title).replace("'", "")}</title><metadata>{dim_xml}</metadata></coverage>' \\
+     "$GS/rest/workspaces/$WS/coveragestores/$CAMADA/coverages/$CAMADA"
+
+echo "estilo"
+curl -s -o /dev/null -u "$AUTH" -X DELETE "$GS/rest/workspaces/$WS/styles/sismom_$CAMADA?purge=true" || true
+curl -sf -u "$AUTH" -X POST -H "Content-type: application/vnd.ogc.sld+xml" \\
+     --data-binary @"$AQUI/$CAMADA.sld" "$GS/rest/workspaces/$WS/styles?name=sismom_$CAMADA"
+curl -sf -u "$AUTH" -X PUT -H "Content-type: application/json" \\
+     -d "{{\\"layer\\":{{\\"defaultStyle\\":{{\\"name\\":\\"sismom_$CAMADA\\",\\"workspace\\":\\"$WS\\"}}}}}}" \\
+     "$GS/rest/layers/$WS:$CAMADA"
+
+echo "pronto: $GS/$WS/wms?SERVICE=WMS&REQUEST=GetCapabilities"
+""")
+    os.chmod(sh, 0o755)
+
+    ex_t = f"&TIME={iso[0]}" if has_t else ""
+    ex_z = f"&ELEVATION={f.levels[0]:g}" if f.has_z else ""
+    getmap = (f"SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS={layer}&STYLES=&CRS=EPSG:4326"
+              f"&BBOX={s:.4f},{w:.4f},{N:.4f},{E:.4f}&WIDTH=600&HEIGHT=600&FORMAT=image/png{ex_t}{ex_z}")
+    readme = os.path.join(root, "LEIAME.txt")
+    with open(readme, "w", encoding="utf-8") as fh:
+        fh.write(f"""Pacote WMS gerado por sismom_subset.py
+Origem: {grid_info(f)['origem']}
+Variável: {f.name} - {f.long_name} [{f.units or '-'}]
+Imagens: {n} Cloud Optimized GeoTIFF (EPSG:4326), uma por tempo{' e nível' if f.has_z else ''}
+Tempos: {('fixo' if not has_t else t_extent)}
+{'Níveis (' + units_z + '): ' + z_extent if f.has_z else 'Sem níveis verticais'}
+Escala de cores: {stops[0][0]:.4g} a {stops[-1][0]:.4g} (viridis), valor ausente {undef:g} transparente
+
+Conteúdo
+  imagens/      COGs ({f.name}_tAAAAMMDDHH{'_zNIVEL' if f.has_z else ''}.tif) + configuração do ImageMosaic do GeoServer
+  metadados/    um XML ISO 19115/19139 por imagem
+  {layer}.map    mapfile do MapServer (camada "{layer}", índice indice_{layer}.geojson)
+  {layer}.sld    estilo SLD para o GeoServer
+  publicar_geoserver.sh   publica no GeoServer via REST
+
+MapServer
+  Copie a pasta para o servidor e aponte o mapserv para o .map:
+    http://SEU_SERVIDOR/cgi-bin/mapserv?map=/caminho/{layer}.map&SERVICE=WMS&REQUEST=GetCapabilities
+  GetMap de exemplo:
+    ...&{getmap}
+
+GeoServer
+  ./publicar_geoserver.sh            (variáveis GEOSERVER, USUARIO, SENHA e WORKSPACE opcionais)
+  WMS: http://SEU_GEOSERVER/geoserver/sismom/wms?SERVICE=WMS&REQUEST=GetCapabilities
+  GetMap de exemplo:
+    ...&{getmap.replace('LAYERS=' + layer, 'LAYERS=sismom:' + layer)}
+""")
+    return [root + os.sep, readme, mapfile, sh]
+
+
+WRITERS = {"grads": to_grads, "bin": to_bin, "tif": to_tif, "cog": to_cog, "asc": to_asc,
+           "txt": to_txt, "csv": to_csv, "geojson": to_geojson, "xml": to_xml, "wms": to_wms}
+
+
+def convert(nc_path: str, formats, out_dir: str | None = None, var: str | None = None,
+            undef: float | None = None) -> list[str]:
+    """Converte um NetCDF para os formatos pedidos. Devolve os arquivos gerados."""
+    formats = [x.lower() for x in formats]
+    bad = [x for x in formats if x not in FORMATS]
+    if bad:
+        raise ConvertError(f"formato(s) desconhecido(s): {', '.join(bad)}. Opções: {', '.join(FORMATS)}")
+    out_dir = out_dir or os.path.dirname(os.path.abspath(nc_path))
+    os.makedirs(out_dir, exist_ok=True)
+    base = os.path.join(out_dir, os.path.splitext(os.path.basename(nc_path))[0])
+    f = Field(nc_path, var)
+    out = []
+    try:
+        for fmt in formats:
+            if fmt == "nc":
+                continue
+            out += WRITERS[fmt](f, base, undef)
+    finally:
+        f.ds.close()
+    return out
+
+
+# ------------------------------------------------------------- CLI ---
+
+def parse_time(v):
+    if v is None or str(v).strip() == "":
+        return None
+    v = str(v).strip()
+    try:
+        if v.isdigit() and len(v) in (8, 10):
+            return pd.Timestamp(datetime.strptime(v, "%Y%m%d%H" if len(v) == 10 else "%Y%m%d"))
+        ts = pd.Timestamp(v)
+        return ts.tz_convert("UTC").tz_localize(None) if ts.tzinfo else ts
+    except ValueError:
+        raise SubsetError(f"data inválida: {v!r} (use 2026-12-15T06, 2026121506 ou 2026-12-15)")
+
+
+_HEADERS: dict = {}
+
+
+def _levels_of(url: str, size: str = "") -> dict:
+    """Cabeçalho da variável principal: nome longo, unidade e dimensão vertical.
+    Fica em cache na memória e em disco (chave: endereço + tamanho na listagem)."""
+    if url not in _HEADERS:
+        key = f"{url}|{size}"
+        hit = cache_get("cabecalho", key) if size else None
+        if hit is not None:
+            _HEADERS[url] = hit["info"]
+        else:
+            info = _read_header(url)
+            _HEADERS[url] = info
+            if size and "error" not in info:
+                cache_put("cabecalho", key, {"info": info})
+    return _HEADERS[url]
+
+
+def headers(files, workers: int = 8) -> list[dict]:
+    """Cabeçalhos de vários arquivos em paralelo (só lê o início de cada um)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(workers) as ex:
+        return list(ex.map(lambda f: _levels_of(f.url, f.size), files))
+
+
+def _read_header(url: str) -> dict:
+    try:
+        return retry(_read_header1, url)
+    except Exception as e:  # noqa: BLE001
+        return {"error": str(e)}
+
+
+def _read_header1(url: str) -> dict:
+    with h5_lock(), filesystem().open(url, mode="rb", block_size=2**18, cache_type="readahead") as f:
+        if True:
+            if f.read(4) != b"\x89HDF":
+                return {"error": "não é NetCDF4/HDF5"}
+            f.seek(0)
+            with h5py.File(f, "r") as h:
+                main = max((v for v in h.values() if isinstance(v, h5py.Dataset)),
+                           key=lambda v: v.ndim * 10**12 + v.size)
+                dims = [dl[0].name.lstrip("/") if len(dl) else "" for dl in main.dims]
+                cattrs = {d: _clean_attrs(h[d].attrs) for d in dims if d in h}
+                va = _clean_attrs(main.attrs)
+                base = {"var": main.name.lstrip("/"),
+                        "var_long_name": str(va.get("long_name") or va.get("standard_name") or ""),
+                        "var_units": str(va.get("units") or "")}
+                z = _detect_axes(dims, cattrs).get("Z")
+                if not z or z not in h:
+                    return {**base, "dim": None}
+                a = cattrs[z]
+                return {**base, "dim": z, "units": a.get("units", ""),
+                        "long_name": a.get("long_name") or a.get("standard_name", ""),
+                        "values": [float(x) for x in h[z][()]]}
+
+
+def _long(info: dict) -> str:
+    if "error" in info:
+        return f"(erro ao ler: {info['error']})"
+    ln = info.get("var_long_name", "")
+    u = info.get("var_units", "")
+    return f"{ln} [{u}]" if u else ln
+
+
+def print_vars(files, long_names: bool, grouped: bool = False, indent: str = ""):
+    """Lista as variáveis; com long_names, lê o cabeçalho de cada arquivo."""
+    if not long_names:
+        for f in files:
+            print(f"{indent}{f.variable + ':' + f.table:24s} {f.size:>6s}  {f.filename}")
+        return
+    print(f"{indent}(lendo os nomes longos de {len(files)} arquivos...)", file=sys.stderr, flush=True)
+    infos = headers(files)
+    if not grouped:
+        for f, info in zip(files, infos):
+            print(f"{indent}{f.variable + ':' + f.table:24s} {f.size:>6s}  {_long(info)}")
+        return
+    by_var: dict = {}
+    for f, info in zip(files, infos):
+        by_var.setdefault(f.variable, ([], info))[0].append(f.table)
+    w = max(len(v) for v in by_var) + 2
+    tw = max(len(", ".join(t)) for t, _ in by_var.values()) + 2
+    for v, (tabs, info) in sorted(by_var.items()):
+        print(f"{indent}{v:{w}s}{', '.join(tabs):{tw}s}{_long(info)}")
+
+
+def list_levels(source: Source, run: str, workers: int = 8, show_all: bool = False):
+    files = source.files(run)
+    if not files:
+        raise SubsetError(f"rodada {run} sem arquivos em {source.run_url(run)}")
+    infos = headers(files, workers)
+    print(f"# níveis verticais — fonte {source.name}, rodada {run}")
+    groups = {}
+    for f, info in zip(files, infos):
+        key = f"{f.variable}:{f.table}"
+        if "error" in info:
+            print(f"{key:24s} erro: {info['error']}")
+        elif info.get("dim"):
+            sig = (info["dim"], info["units"], tuple(info["values"]))
+            groups.setdefault(sig, []).append(key)
+        elif show_all:
+            print(f"{key:24s} sem dimensão vertical")
+    for (dim, units, vals), keys in groups.items():
+        print(f"\n{dim} ({units}), {len(vals)} níveis:")
+        print("  " + " ".join(f"{v:g}" for v in vals))
+        print("  variáveis: " + ", ".join(keys))
+    if not groups:
+        print("nenhuma variável com dimensão vertical")
+
+
+def print_info(meta: VarMeta, fe: FileEntry):
+    units = f" [{meta.attrs['units']}]" if meta.attrs.get("units") else ""
+    print(f"{fe.variable}:{fe.table}  {meta.attrs.get('long_name', '')}{units}  ({fe.filename})")
+    print("  dims:", dict(zip(meta.dims, meta.shape)), " chunks:", meta.chunks)
+    for ax, lab in (("Y", "lat"), ("X", "lon")):
+        d = meta.axes.get(ax)
+        if d in meta.coords:
+            print(f"  {lab} ({d}): {meta.coords[d].min():.3f} a {meta.coords[d].max():.3f}")
+    if meta.times is not None:
+        print(f"  tempo: {meta.times[0]} a {meta.times[-1]} ({len(meta.times)} passos)")
+    z = meta.axes.get("Z")
+    if z in meta.coords:
+        u = meta.coord_attrs[z].get("units", "")
+        print(f"  níveis ({z}, {u}):", " ".join(f"{x:g}" for x in meta.coords[z]))
+
+
+def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
+    files = pick_files(source, run, spec, a.table, q.start, q.end)
+    var = files[0].variable
+    log(f"[{source.name}/{var}:{files[0].table}] {len(files)} arquivo(s); lendo metadados")
+    parts = []
+    for fe in files:
+        meta = load_meta(fe.url, var)
+        if a.info:
+            print_info(meta, fe)
+            continue
+        try:
+            sel, new_lon = build_selection(meta, q)
+        except SubsetError:
+            if len(files) > 1 and meta.times is not None:
+                continue
+            raise
+        tpos = meta.dims.index(meta.axes["T"]) if "T" in meta.axes else None
+        if tpos is not None and len(sel[tpos]) == 0:
+            continue
+        parts.append([meta, sel, new_lon])
+    if a.info:
+        return None
+    if not parts:
+        t = [f.period for f in files]
+        raise SubsetError(f"nenhum tempo no intervalo pedido (arquivos cobrem {', '.join(map(str, t))})")
+    # passo de tempo aplicado sobre a série concatenada
+    if q.step > 1 and "T" in parts[0][0].axes:
+        k = 0
+        for p in parts:
+            tpos = p[0].dims.index(p[0].axes["T"])
+            idx = p[1][tpos]
+            keep = [(k + i) % q.step == 0 for i in range(len(idx))]
+            k += len(idx)
+            p[1][tpos] = idx[np.array(keep, bool)]
+        parts = [p for p in parts if len(p[1][p[0].dims.index(p[0].axes["T"])])]
+    meta0, sel0 = parts[0][0], parts[0][1]
+    total = sum(remote_bytes(m, s) for m, s, _ in parts)
+    shape = dict(zip(meta0.dims, map(len, sel0)))
+    if "T" in meta0.axes:
+        shape[meta0.axes["T"]] = sum(len(s[m.dims.index(m.axes["T"])]) for m, s, _ in parts)
+    log(f"  recorte {shape}: {total/1e6:,.0f} MB a ler do servidor")
+    if a.dry_run:
+        return None
+    if a.max_gb and total > a.max_gb * 1e9:
+        raise SubsetError(f"precisaria ler {total/1e9:.1f} GB (limite {a.max_gb} GB). "
+                          "Reduza --start/--end, use --step/--levels ou aumente --max-gb.")
+    if single_file:
+        stem = os.path.splitext(out_dir_or_file)[0]  # -o tas_sp.tif -> base tas_sp
+        out_dir = os.path.dirname(os.path.abspath(out_dir_or_file))
+        os.makedirs(out_dir, exist_ok=True)
+        name = os.path.basename(stem)
+    else:
+        out_dir = out_dir_or_file
+        name = f"{source.name}_{var}_{files[0].table}_{run}"
+        if q.lat_min is not None or q.lon_min is not None:
+            fmt = lambda x: "" if x is None else f"{x:g}"
+            name += f"_lat{fmt(q.lat_min)}_{fmt(q.lat_max)}_lon{fmt(q.lon_min)}_{fmt(q.lon_max)}"
+        if meta0.times is not None and "T" in meta0.axes and len(meta0.times) > 1:
+            t0 = meta0.times[sel0[meta0.dims.index(meta0.axes['T'])][0]]
+            ml, sl = parts[-1][0], parts[-1][1]
+            t1 = ml.times[sl[ml.dims.index(ml.axes['T'])][-1]]
+            name += f"_{t0:%Y%m%d%H}-{t1:%Y%m%d%H}"
+
+    formats = list(dict.fromkeys(x.lower() for x in (a.format or ["nc"])))
+    extra = [x for x in formats if x != "nc"]
+    keep_nc = "nc" in formats
+    # sem "nc" pedido, o NetCDF é só intermediário: vai para uma pasta temporária
+    import tempfile
+    tmpdir = None if keep_nc else tempfile.mkdtemp(prefix="sismom_", dir=out_dir)
+    out = os.path.join(out_dir if keep_nc else tmpdir, name + ".nc")
+    t = time.time()
+    try:
+        write_subset([tuple(p) for p in parts], out, concurrency=a.concurrency,
+                     complevel=a.complevel, quiet=a.quiet or getattr(a, "parallel", False),
+                     note=f"(fonte {source.name}, rodada {run})")
+        try:  # aviso útil: ponto/área só com valores ausentes (ex.: ponto em terra no oceano)
+            import netCDF4
+            with HDF_LOCK, netCDF4.Dataset(out) as chk:
+                vv = chk[meta0.name][:]
+                if np.ma.isMaskedArray(vv) and vv.mask.all():
+                    log("  aviso: todos os valores do recorte são ausentes "
+                        "(ex.: ponto em terra numa variável de oceano); tente um ponto próximo")
+        except Exception:  # noqa: BLE001
+            pass
+        if keep_nc:
+            log(f"  salvo em {out} ({os.path.getsize(out)/1e6:.2f} MB, {time.time()-t:.0f} s)")
+        else:
+            log(f"  recorte lido ({time.time()-t:.0f} s); convertendo para {', '.join(extra)}")
+        made = []
+        if extra:
+            try:
+                with warnings.catch_warnings(record=True) as ws:
+                    warnings.simplefilter("always")
+                    made = convert(out, extra, out_dir, undef=a.undef)
+                for w in ws:
+                    log(f"  aviso: {w.message}")
+            except ConvertError as e:
+                raise SubsetError(f"conversão: {e}")
+            for m in made:
+                log(f"  salvo em {m}")
+    finally:
+        if tmpdir:
+            import shutil
+            shutil.rmtree(tmpdir, ignore_errors=True)
+    results = ([out] if keep_nc else []) + made
+    for r in results:
+        print(r)
+    return results
+
+
+def _ask(prompt, default=None):
+    s = input(f"{prompt}" + (f" [{default}]" if default not in (None, "") else "") + ": ").strip()
+    return s or (default if default is not None else "")
+
+
+def interactive(sources, a):
+    names = list(sources)
+    print("\nFontes cadastradas:")
+    for i, n in enumerate(names, 1):
+        print(f"  {i}) {n:14s} {sources[n].description}")
+    s = _ask("Escolha a fonte (número ou nome)", "1")
+    src = sources[names[int(s) - 1]] if s.isdigit() else sources[s]
+    runs = src.runs()
+    print("Rodadas mais recentes:", " ".join(runs[-8:]))
+    a.run = _ask("Rodada (AAAAMMDDHH, AAAA-MM-DD ou latest)", "latest")
+    run = parse_run(a.run, src)
+    files = src.files(run)
+    print(f"\nVariáveis de {src.name}/{run}:")
+    if a.short_names:
+        pairs = sorted({(f.variable, f.table) for f in files})
+        line = ""
+        for v, t in pairs:
+            line += f"{v + ':' + t:22s}"
+            if len(line) > 88:
+                print("  " + line)
+                line = ""
+        if line:
+            print("  " + line)
+    else:
+        print_vars(files, long_names=True, grouped=True, indent="  ")
+    # variáveis: confirma cada uma e resolve a tabela quando houver mais de uma
+    chosen = []
+    while not chosen:
+        for spec in _ask("Variável(is), separadas por espaço (ex.: tas ou ta:day)").split():
+            var, _, tab = spec.partition(":")
+            tabs = sorted({f.table for f in files if f.variable == var})
+            if not tabs:
+                print(f"  '{var}' não existe nesta rodada; ignorada")
+                continue
+            if tab and tab not in tabs:
+                print(f"  '{var}' não tem a tabela '{tab}'; opções: {', '.join(tabs)}")
+                continue
+            if not tab and len(tabs) > 1:
+                tab = _ask(f"  '{var}' existe em {', '.join(tabs)}. Qual tabela", tabs[0])
+                if tab not in tabs:
+                    print(f"  tabela inválida; usando {tabs[0]}")
+                    tab = tabs[0]
+            chosen.append(f"{var}:{tab or tabs[0]}")
+    a.var = chosen
+
+    while True:
+        bb = _ask("Área lon_min lat_min lon_max lat_max (vazio = domínio todo; 2 números = ponto lon lat)", "")
+        try:
+            nums = [float(x) for x in bb.replace(",", " ").split()]
+        except ValueError:
+            nums = None
+        if nums is not None and len(nums) in (0, 2, 4):
+            break
+        print("  informe 4 números (caixa), 2 números (ponto) ou deixe vazio")
+    if len(nums) == 4:
+        a.bbox = nums
+    elif len(nums) == 2:
+        a.point = nums
+
+    # período: não se aplica a campos fixos (tabelas fx/Ofx)
+    if any(not spec.split(":")[1].lower().endswith("fx") for spec in chosen):
+        for attr, msg in (("start", "Início (vazio = desde o começo)"), ("end", "Fim (vazio = até o final)")):
+            while True:
+                val = _ask(msg, "") or None
+                try:
+                    parse_time(val)
+                    setattr(a, attr, val)
+                    break
+                except SubsetError as e:
+                    print(f"  {e}")
+
+    # níveis: só pergunta se alguma variável escolhida tiver dimensão vertical
+    with_levels = {}
+    for spec in chosen:
+        var, _, tab = spec.partition(":")
+        fe = next(f for f in files if f.variable == var and f.table == tab)
+        info = _levels_of(fe.url, fe.size)
+        if info.get("dim"):
+            with_levels[spec] = info
+    if with_levels:
+        for spec, info in with_levels.items():
+            print(f"  níveis de {spec} ({info['dim']}, {info['units']}): "
+                  + " ".join(f"{v:g}" for v in info["values"]))
+        if len(with_levels) < len(chosen):
+            sem = [sp for sp in chosen if sp not in with_levels]
+            print(f"  ({', '.join(sem)} não tem níveis; a escolha vale só para as outras)")
+        while True:
+            lv = _ask("Níveis (ex.: 850 500, ou faixa 0-100; vazio = todos)", "").strip()
+            m = re.fullmatch(r"\s*(-?[\d.]+)\s*(?:-|a|até)\s*(-?[\d.]+)\s*", lv)
+            try:
+                if m:
+                    a.level_range = [float(m.group(1)), float(m.group(2))]
+                elif lv:
+                    a.levels = [float(x) for x in lv.replace(",", " ").split()]
+                break
+            except ValueError:
+                print("  use números separados por espaço (850 500) ou uma faixa (0-100)")
+    print("\nFormatos de saída: nc (NetCDF), grads (.ctl+.bin), bin (binário bruto), "
+          "tif (GeoTIFF), cog (Cloud Optimized GeoTIFF), asc (ASCII Grid p/ GIS),\n"
+          "  txt (ASCII c/ cabeçalho completo), csv, geojson, xml (metadados ISO 19139),\n"
+          "  wms (pasta pronta p/ MapServer/GeoServer). tif, cog, asc, xml e wms geram uma imagem por tempo e nível")
+    while True:
+        fm = _ask("Formato(s), separados por espaço", "nc").replace(",", " ").split()
+        bad = [x for x in fm if x not in FORMATS]
+        if not bad:
+            a.format = fm
+            break
+        print(f"  formato desconhecido: {', '.join(bad)}")
+    a.output = _ask("Pasta de saída", a.output)
+    a.source, a.run = src.name, run
+    return a
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(
+        description="Recorta NetCDF do SisMOM/CPTEC direto do servidor, sem baixar o arquivo inteiro.",
+        formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("Exemplos:")[1])
+    p.add_argument("--sources", default=DEFAULT_SOURCES, help="arquivo YAML de fontes")
+    p.add_argument("--source", "-s", help="fonte (modelo) cadastrada no YAML, ex.: eta")
+    p.add_argument("--run", "-r", default="latest",
+                   help="rodada: 2026121500, 2026-12-15 ou latest (padrão)")
+    p.add_argument("--var", "-v", nargs="+", help="variável(is); use var:tabela se houver mais de uma")
+    p.add_argument("--table", help="tabela padrão (ex.: day, 6hrPlev, 1hr)")
+    p.add_argument("--bbox", nargs=4, type=float, metavar=("LON_MIN", "LAT_MIN", "LON_MAX", "LAT_MAX"))
+    p.add_argument("--lat", nargs=2, type=float, metavar=("MIN", "MAX"))
+    p.add_argument("--lon", nargs=2, type=float, metavar=("MIN", "MAX"))
+    p.add_argument("--point", nargs=2, type=float, metavar=("LON", "LAT"),
+                   help="série no ponto de grade mais próximo")
+    p.add_argument("--start", help="início UTC, inclusivo")
+    p.add_argument("--end", help="fim UTC, inclusivo")
+    p.add_argument("--step", type=int, default=1, help="1 a cada N passos de tempo")
+    p.add_argument("--levels", nargs="+", type=float, help="níveis exatos (hPa, m...), ex.: 850 500")
+    p.add_argument("--level-range", nargs=2, type=float, metavar=("MIN", "MAX"),
+                   help="todos os níveis entre MIN e MAX (ex.: profundidade 0 100)")
+    p.add_argument("-o", "--output", default=".",
+                   help="pasta de saída, ou nome do arquivo quando há uma variável; a extensão "
+                        "(.nc .ctl .bin .tif .asc .txt .csv .geojson) define o formato se -f não for dado")
+    p.add_argument("-f", "--format", nargs="+", metavar="FMT",
+                   choices=list(FORMATS),
+                   help="formato(s) de saída: nc (padrão), grads, bin, tif, cog, asc, txt, csv, geojson, "
+                        "xml, wms. tif/cog/asc/xml/wms geram uma imagem por tempo e nível. "
+                        "Sem 'nc' na lista, só os formatos pedidos ficam na pasta")
+    p.add_argument("--undef", type=float, help="valor de dado ausente nos formatos convertidos")
+    p.add_argument("--csv-sem-cabecalho", action="store_true",
+                   help="CSV só com a linha de colunas (sem as linhas '#' da grade)")
+    p.add_argument("--max-gb", type=float, default=3.0,
+                   help="aborta se precisar ler mais que isso do servidor (0 = sem limite)")
+    p.add_argument("--concurrency", type=int, default=16, help="requisições simultâneas")
+    p.add_argument("-j", "--jobs", type=int, default=4,
+                   help="variáveis processadas em paralelo (padrão 4; as --concurrency "
+                        "requisições são divididas entre elas)")
+    p.add_argument("--no-cache", action="store_true",
+                   help="não usa nem grava o cache local de listagens e metadados")
+    p.add_argument("--refresh-cache", action="store_true",
+                   help="ignora o cache desta vez e o regrava com o que vier do servidor")
+    p.add_argument("--clear-cache", action="store_true", help="apaga o cache local e sai")
+    p.add_argument("--complevel", type=int, default=4, help="compressão da saída (0-9)")
+    p.add_argument("--list-sources", action="store_true", help="lista as fontes e sai")
+    p.add_argument("--list-runs", action="store_true", help="lista as rodadas da fonte e sai")
+    p.add_argument("--list-vars", action="store_true", help="lista as variáveis da rodada e sai")
+    p.add_argument("-l", "--long-names", action="store_true",
+                   help="em --list-vars, mostra o nome longo e a unidade de cada variável")
+    p.add_argument("--short-names", action="store_true",
+                   help="no modo interativo, lista só var:tabela (sem nomes longos, mais rápido)")
+    p.add_argument("--info", action="store_true", help="mostra domínio/tempos/níveis e sai")
+    p.add_argument("--list-levels", action="store_true",
+                   help="lista os níveis verticais de todos os arquivos da rodada e sai")
+    p.add_argument("--dry-run", action="store_true", help="só estima o volume a ler")
+    p.add_argument("-i", "--interactive", action="store_true", help="escolhe tudo por menus")
+    p.add_argument("-q", "--quiet", action="store_true")
+    argv = sys.argv[1:] if argv is None else argv
+    a = p.parse_args(argv)
+    global CSV_HEADER
+    CSV_HEADER = not a.csv_sem_cabecalho
+    CACHE["on"] = not a.no_cache
+    CACHE["refresh"] = a.refresh_cache
+    if a.clear_cache:
+        n = clear_cache()
+        print(f"cache apagado: {CACHE_DIR} ({n} arquivo(s))")
+        return 0
+    log = (lambda *x: None) if a.quiet else (lambda *x: print(*x, file=sys.stderr))
+    sources = load_sources(a.sources)
+
+    if a.list_sources:
+        for n, s in sources.items():
+            print(f"{n:14s} {s.description}\n{'':14s} {s.base_url}{s.path}")
+        return 0
+    if a.interactive or not argv:
+        if not sys.stdin.isatty() and not a.interactive:
+            p.error("informe --source (ou use -i em um terminal)")
+        a = interactive(sources, a)
+    if not a.source:
+        p.error("informe --source. Fontes: " + ", ".join(sources))
+    if a.source not in sources:
+        raise SubsetError(f"fonte '{a.source}' não cadastrada. Opções: {', '.join(sources)}")
+    src = sources[a.source]
+
+    if a.list_runs:
+        print("\n".join(src.runs()))
+        return 0
+    run = parse_run(a.run, src)
+    if a.list_levels:
+        list_levels(src, run)
+        return 0
+    if a.list_vars:
+        files = src.files(run)
+        if not files:
+            raise SubsetError(f"rodada {run} sem arquivos em {src.run_url(run)}")
+        print_vars(files, a.long_names)
+        return 0
+    if not a.var:
+        p.error("informe --var (ou --list-vars para ver as opções)")
+
+    q = Query(start=parse_time(a.start), end=parse_time(a.end), step=a.step,
+              levels=a.levels, level_range=tuple(a.level_range) if a.level_range else None)
+    if a.bbox:
+        q.lon_min, q.lat_min, q.lon_max, q.lat_max = a.bbox
+    if a.lat:
+        q.lat_min, q.lat_max = a.lat
+    if a.lon:
+        q.lon_min, q.lon_max = a.lon
+    if a.point:
+        q.lon_min = q.lon_max = a.point[0]
+        q.lat_min = q.lat_max = a.point[1]
+
+    ext_fmt = {".nc": "nc", ".ctl": "grads", ".bin": "bin", ".tif": "tif", ".tiff": "tif",
+               ".asc": "asc", ".txt": "txt", ".csv": "csv", ".geojson": "geojson", ".json": "geojson"}
+    out_ext = os.path.splitext(a.output)[1].lower()
+    single_file = len(a.var) == 1 and out_ext in ext_fmt
+    if single_file and not a.format:
+        a.format = [ext_fmt[out_ext]]  # -o recorte.tif já escolhe o formato
+    if not single_file and not (a.info or a.dry_run):
+        os.makedirs(a.output, exist_ok=True)
+    log(f"fonte {src.name}, rodada {run}")
+    errors = 0
+    jobs = max(1, min(a.jobs, len(a.var)))
+    if jobs == 1 or a.info:
+        for spec in a.var:
+            try:
+                run_one(src, run, spec, a, q, log, a.output, single_file)
+            except SubsetError as e:
+                if len(a.var) == 1:
+                    raise
+                errors += 1
+                print(f"erro em {spec}: {e}", file=sys.stderr)
+        return 1 if errors else 0
+
+    # várias variáveis em paralelo: a rede de uma se sobrepõe à leitura de metadados,
+    # à descompressão e à conversão das outras; as conexões são divididas entre elas
+    from concurrent.futures import ThreadPoolExecutor
+    a.parallel = True
+    _H5["lock"] = True
+    a.concurrency = max(4, -(-a.concurrency // jobs))
+    src.files(run)  # listagem uma vez só, antes das threads
+    with ThreadPoolExecutor(jobs) as ex:
+        futs = {spec: ex.submit(run_one, src, run, spec, a, q, log, a.output, single_file)
+                for spec in a.var}
+        for spec, fut in futs.items():
+            try:
+                fut.result()
+            except (SubsetError, ConvertError) as e:
+                errors += 1
+                print(f"erro em {spec}: {e}", file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SubsetError as e:
+        print(f"erro: {e}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except BrokenPipeError:  # saída cortada por head/less
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(0)

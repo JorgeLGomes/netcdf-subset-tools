@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt-BR" xml:lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>sismom_subset.py — Manual de uso</title>
+  <style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">:root{--ink:#1d2530;--muted:#5b6675;--accent:#0b5cad;--bg-code:#f4f6f9;--line:#dfe3e8}
+html{font-size:15px}
+body{font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;color:var(--ink);line-height:1.6;max-width:880px;margin:0 auto;padding:2.5rem 1.5rem 4rem;background:#fff}
+header#title-block-header{border-bottom:3px solid var(--accent);padding-bottom:1.2rem;margin-bottom:1.5rem}
+h1.title{font-size:2.1rem;margin:0 0 .3rem;letter-spacing:-.01em}
+p.subtitle{font-size:1.15rem;color:var(--muted);margin:.2rem 0}
+p.date{color:var(--muted);font-size:.9rem;margin:.4rem 0 0}
+h1{font-size:1.6rem;margin:2.6rem 0 .8rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+h2{font-size:1.2rem;margin:1.8rem 0 .6rem}
+h1 .header-section-number,h2 .header-section-number{color:var(--accent);margin-right:.5rem}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+code{font-family:"JetBrains Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;font-size:.86em;background:var(--bg-code);padding:.08em .32em;border-radius:4px}
+pre{background:var(--bg-code);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:.8rem 1rem;overflow-x:auto;line-height:1.45}
+pre code{background:none;padding:0;font-size:.8rem;white-space:pre}
+div.sourceCode{margin:1rem 0}
+pre.text, div.sourceCode:has(> pre.text) pre{border-left-color:#7a8796;background:#fafbfc}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.9rem}
+th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{background:#eef3f9;font-weight:600}
+tbody tr:nth-child(even){background:#fafbfc}
+nav#TOC{background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:1rem 1.4rem;margin:1.5rem 0 2rem}
+nav#TOC::before{content:"Sumário";display:block;font-weight:700;font-size:1.05rem;margin-bottom:.4rem}
+nav#TOC ul{list-style:none;padding-left:1rem;margin:.2rem 0} nav#TOC>ul{padding-left:0}
+nav#TOC li{margin:.15rem 0}
+div.dica,div.nota{border-radius:8px;padding:.7rem 1rem;margin:1.2rem 0}
+div.dica{background:#eaf6ee;border:1px solid #b9dfc6}
+div.nota{background:#fff7e6;border:1px solid #f0d9a6}
+div.dica p,div.nota p{margin:.2rem 0}
+@media (max-width:640px){html{font-size:14px}body{padding:1.2rem .9rem}}
+@page{size:A4;margin:18mm 16mm 20mm;
+@bottom-right{content:counter(page) " / " counter(pages);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}
+@bottom-left{content:string(doctitle);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}}
+@page:first{@bottom-left{content:none}@bottom-right{content:none}}
+@media print{
+html{font-size:10.5pt} body{max-width:none;padding:0}
+h1{margin-top:1.6rem}
+header#title-block-header + nav#TOC{page-break-after:always}
+pre,table,div.dica,div.nota{page-break-inside:avoid;break-inside:avoid}
+h1,h2{page-break-after:avoid;break-after:avoid}
+pre code{font-size:7.6pt;white-space:pre-wrap;word-break:break-all}
+nav#TOC a::after{content:leader('.') target-counter(attr(href), page);color:#5b6675}
+nav#TOC a{color:var(--ink)}
+}
+pre > code.sourceCode > span{display:inline;text-indent:0;padding-left:0;line-height:1.45}
+pre > code.sourceCode{white-space:pre}
+div.sourceCode{background:none;overflow:visible}
+@media print{div.sourceCode{break-inside:avoid;page-break-inside:avoid} pre > code.sourceCode{white-space:pre-wrap}}
+h1.title{string-set:doctitle content()}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">sismom_subset.py — Manual de uso</h1>
+<p class="subtitle">Recorte por área, período e nível dos NetCDF do
+SisMOM (CPTEC/INPE)</p>
+<p class="date">Dezembro de 2026 · versão 1.9</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#visão-geral" id="toc-visão-geral"><span class="toc-section-number">1</span> Visão geral</a></li>
+<li><a href="#instalação" id="toc-instalação"><span class="toc-section-number">2</span> Instalação</a>
+<ul>
+<li><a href="#requisitos" id="toc-requisitos"><span class="toc-section-number">2.1</span> Requisitos</a></li>
+<li><a href="#dependências" id="toc-dependências"><span class="toc-section-number">2.2</span> Dependências</a></li>
+<li><a href="#arquivos" id="toc-arquivos"><span class="toc-section-number">2.3</span> Arquivos</a></li>
+</ul></li>
+<li><a href="#início-rápido" id="toc-início-rápido"><span class="toc-section-number">3</span> Início rápido</a></li>
+<li><a href="#fontes-cadastradas" id="toc-fontes-cadastradas"><span class="toc-section-number">4</span> Fontes cadastradas</a></li>
+<li><a href="#explorando-os-dados" id="toc-explorando-os-dados"><span class="toc-section-number">5</span> Explorando os dados</a>
+<ul>
+<li><a href="#rodadas-disponíveis---list-runs" id="toc-rodadas-disponíveis---list-runs"><span class="toc-section-number">5.1</span> Rodadas disponíveis:
+<code>--list-runs</code></a></li>
+<li><a href="#variáveis-de-uma-rodada---list-vars" id="toc-variáveis-de-uma-rodada---list-vars"><span class="toc-section-number">5.2</span> Variáveis de uma rodada:
+<code>--list-vars</code></a></li>
+<li><a href="#detalhes-de-uma-variável---info" id="toc-detalhes-de-uma-variável---info"><span class="toc-section-number">5.3</span> Detalhes de uma variável:
+<code>--info</code></a></li>
+<li><a href="#níveis-de-todos-os-arquivos---list-levels" id="toc-níveis-de-todos-os-arquivos---list-levels"><span class="toc-section-number">5.4</span> Níveis de todos os arquivos:
+<code>--list-levels</code></a></li>
+<li><a href="#variável-em-mais-de-uma-tabela" id="toc-variável-em-mais-de-uma-tabela"><span class="toc-section-number">5.5</span> Variável em mais de uma
+tabela</a></li>
+</ul></li>
+<li><a href="#fazendo-recortes" id="toc-fazendo-recortes"><span class="toc-section-number">6</span> Fazendo recortes</a>
+<ul>
+<li><a href="#área" id="toc-área"><span class="toc-section-number">6.1</span> Área</a></li>
+<li><a href="#período" id="toc-período"><span class="toc-section-number">6.2</span> Período</a></li>
+<li><a href="#níveis-verticais" id="toc-níveis-verticais"><span class="toc-section-number">6.3</span> Níveis verticais</a></li>
+<li><a href="#saída" id="toc-saída"><span class="toc-section-number">6.4</span> Saída</a></li>
+</ul></li>
+<li><a href="#exemplos" id="toc-exemplos"><span class="toc-section-number">7</span> Exemplos</a>
+<ul>
+<li><a href="#eta-temperatura-a-2-m-de-3-em-3-horas" id="toc-eta-temperatura-a-2-m-de-3-em-3-horas"><span class="toc-section-number">7.1</span> Eta: temperatura a 2 m, de 3 em 3
+horas</a></li>
+<li><a href="#eta-vento-e-geopotencial-em-850-e-500-hpa" id="toc-eta-vento-e-geopotencial-em-850-e-500-hpa"><span class="toc-section-number">7.2</span> Eta: vento e geopotencial em 850 e
+500 hPa</a></li>
+<li><a href="#eta-precipitação-acumulada-horária-em-um-ponto-são-paulo" id="toc-eta-precipitação-acumulada-horária-em-um-ponto-são-paulo"><span class="toc-section-number">7.3</span> Eta: precipitação acumulada
+horária em um ponto (São Paulo)</a></li>
+<li><a href="#besm-atmosfera-duas-variáveis-diárias-e-níveis-de-pressão" id="toc-besm-atmosfera-duas-variáveis-diárias-e-níveis-de-pressão"><span class="toc-section-number">7.4</span> BESM atmosfera: duas variáveis
+diárias e níveis de pressão</a></li>
+<li><a href="#besm-oceano-temperatura-até-100-m-de-profundidade" id="toc-besm-oceano-temperatura-até-100-m-de-profundidade"><span class="toc-section-number">7.5</span> BESM oceano: temperatura até 100 m
+de profundidade</a></li>
+<li><a href="#besm-oceano-região-que-cruza-a-linha-de-data-pacífico-equatorial" id="toc-besm-oceano-região-que-cruza-a-linha-de-data-pacífico-equatorial"><span class="toc-section-number">7.6</span> BESM oceano: região que cruza a
+linha de data (Pacífico equatorial)</a></li>
+<li><a href="#mom-regional-série-horária-da-tsm-em-frente-a-salvador" id="toc-mom-regional-série-horária-da-tsm-em-frente-a-salvador"><span class="toc-section-number">7.7</span> MOM regional: série horária da TSM
+em frente a Salvador</a></li>
+<li><a href="#campos-fixos-orografia-máscara-batimetria" id="toc-campos-fixos-orografia-máscara-batimetria"><span class="toc-section-number">7.8</span> Campos fixos (orografia, máscara,
+batimetria)</a></li>
+<li><a href="#estimar-antes-de-baixar---dry-run" id="toc-estimar-antes-de-baixar---dry-run"><span class="toc-section-number">7.9</span> Estimar antes de baixar:
+<code>--dry-run</code></a></li>
+<li><a href="#modo-interativo" id="toc-modo-interativo"><span class="toc-section-number">7.10</span> Modo interativo</a></li>
+</ul></li>
+<li><a href="#conversão-de-formatos-binário-e-gis" id="toc-conversão-de-formatos-binário-e-gis"><span class="toc-section-number">8</span> Conversão de formatos (binário e
+GIS)</a>
+<ul>
+<li><a href="#no-recorte--f---format" id="toc-no-recorte--f---format"><span class="toc-section-number">8.1</span> No recorte: <code>-f</code> /
+<code>--format</code></a></li>
+<li><a href="#sozinho-python-sismom_convert.py" id="toc-sozinho-python-sismom_convert.py"><span class="toc-section-number">8.2</span> Sozinho:
+<code>python sismom_convert.py</code></a></li>
+<li><a href="#como-biblioteca" id="toc-como-biblioteca"><span class="toc-section-number">8.3</span> Como biblioteca</a></li>
+<li><a href="#exemplo-de-.ctl-gerado" id="toc-exemplo-de-.ctl-gerado"><span class="toc-section-number">8.4</span> Exemplo de <code>.ctl</code>
+gerado</a></li>
+<li><a href="#ascii-csv-e-geojson-com-informações-da-grade" id="toc-ascii-csv-e-geojson-com-informações-da-grade"><span class="toc-section-number">8.5</span> ASCII, CSV e GeoJSON com
+informações da grade</a></li>
+<li><a href="#publicação-em-wms-mapserver-e-geoserver" id="toc-publicação-em-wms-mapserver-e-geoserver"><span class="toc-section-number">8.6</span> Publicação em WMS (MapServer e
+GeoServer)</a></li>
+<li><a href="#metadados-xml-iso-19139" id="toc-metadados-xml-iso-19139"><span class="toc-section-number">8.7</span> Metadados XML (ISO 19139)</a></li>
+<li><a href="#detalhes-e-limitações" id="toc-detalhes-e-limitações"><span class="toc-section-number">8.8</span> Detalhes e limitações</a></li>
+<li><a href="#validação" id="toc-validação"><span class="toc-section-number">8.9</span> Validação</a></li>
+</ul></li>
+<li><a href="#roteiro-de-exemplos-de-extração-e-conversão" id="toc-roteiro-de-exemplos-de-extração-e-conversão"><span class="toc-section-number">9</span> Roteiro de exemplos de extração e
+conversão</a>
+<ul>
+<li><a href="#extração" id="toc-extração"><span class="toc-section-number">9.1</span> Extração</a></li>
+<li><a href="#conversão-no-próprio-recorte--f" id="toc-conversão-no-próprio-recorte--f"><span class="toc-section-number">9.2</span> Conversão no próprio recorte
+(-f)</a></li>
+<li><a href="#conversão-de-netcdf-existentes-sismom_convert.py" id="toc-conversão-de-netcdf-existentes-sismom_convert.py"><span class="toc-section-number">9.3</span> Conversão de NetCDF existentes
+(<code>sismom_convert.py</code>)</a></li>
+</ul></li>
+<li><a href="#usando-o-resultado-em-python" id="toc-usando-o-resultado-em-python"><span class="toc-section-number">10</span> Usando o resultado em
+Python</a></li>
+<li><a href="#uso-como-biblioteca" id="toc-uso-como-biblioteca"><span class="toc-section-number">11</span> Uso como biblioteca</a></li>
+<li><a href="#cadastrando-fontes-no-sources.yaml" id="toc-cadastrando-fontes-no-sources.yaml"><span class="toc-section-number">12</span> Cadastrando fontes no
+<code>sources.yaml</code></a>
+<ul>
+<li><a href="#exemplo-nova-fonte-no-mesmo-servidor" id="toc-exemplo-nova-fonte-no-mesmo-servidor"><span class="toc-section-number">12.1</span> Exemplo: nova fonte no mesmo
+servidor</a></li>
+<li><a href="#exemplo-fonte-em-outro-servidor-com-outro-padrão-de-nomes" id="toc-exemplo-fonte-em-outro-servidor-com-outro-padrão-de-nomes"><span class="toc-section-number">12.2</span> Exemplo: fonte em outro servidor,
+com outro padrão de nomes</a></li>
+<li><a href="#vários-arquivos-por-variável" id="toc-vários-arquivos-por-variável"><span class="toc-section-number">12.3</span> Vários arquivos por
+variável</a></li>
+</ul></li>
+<li><a href="#referência-de-opções" id="toc-referência-de-opções"><span class="toc-section-number">13</span> Referência de opções</a></li>
+<li><a href="#desempenho-e-boas-práticas" id="toc-desempenho-e-boas-práticas"><span class="toc-section-number">14</span> Desempenho e boas práticas</a>
+<ul>
+<li><a href="#leituras-em-paralelo" id="toc-leituras-em-paralelo"><span class="toc-section-number">14.1</span> Leituras em paralelo</a></li>
+<li><a href="#cache-local-de-metadados" id="toc-cache-local-de-metadados"><span class="toc-section-number">14.2</span> Cache local de metadados</a></li>
+<li><a href="#antes-e-depois" id="toc-antes-e-depois"><span class="toc-section-number">14.3</span> Antes e depois</a></li>
+</ul></li>
+<li><a href="#solução-de-problemas" id="toc-solução-de-problemas"><span class="toc-section-number">15</span> Solução de problemas</a></li>
+<li><a href="#como-funciona" id="toc-como-funciona"><span class="toc-section-number">16</span> Como funciona</a></li>
+<li><a href="#anexo-api-http" id="toc-anexo-api-http"><span class="toc-section-number">17</span> Anexo: API HTTP</a></li>
+</ul>
+</nav>
+<h1 data-number="1" id="visão-geral"><span class="header-section-number">1</span> Visão geral</h1>
+<p>O <code>sismom_subset.py</code> é um script em Python, de linha de
+comando, que baixa <strong>recortes</strong> dos arquivos NetCDF de
+previsão do SisMOM publicados em <a href="https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/" class="uri">https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</a>.</p>
+<p>Você escolhe:</p>
+<ul>
+<li><strong>a fonte</strong> (o modelo): Eta regional, BESM atmosfera,
+BESM oceano ou MOM regional;</li>
+<li><strong>a rodada</strong> (a data de inicialização), por exemplo
+<code>2026121500</code>;</li>
+<li><strong>a variável</strong> (<code>tas</code>, <code>pr</code>,
+<code>ta</code>, <code>thetao</code>…) e, quando houver mais de uma, a
+tabela (<code>1hr</code>, <code>day</code>, <code>6hrPlev</code>…);</li>
+<li><strong>a área</strong> (caixa de lat/lon ou um ponto), <strong>o
+período</strong> e <strong>os níveis</strong>.</li>
+</ul>
+<p>O script não baixa o arquivo inteiro, que pode ter de 3 a 13 GB. Ele
+lê só os blocos necessários via HTTP Range e grava um NetCDF4 pequeno,
+com as coordenadas, os atributos CF, o <code>_FillValue</code> e o
+<code>time_bnds</code> do original. Com <code>-f</code>, o recorte já
+sai convertido para GrADS, binário, GeoTIFF, Cloud Optimized GeoTIFF,
+ASCII, CSV, GeoJSON, metadados ISO 19139 ou um pacote pronto para WMS
+(MapServer e GeoServer).</p>
+<p>Várias variáveis são baixadas em paralelo, e os metadados de cada
+arquivo ficam num cache local. Por isso, a segunda chamada sobre os
+mesmos arquivos é bem mais rápida (veja <a href="#desempenho-e-boas-práticas">Desempenho</a>).</p>
+<p>As fontes ficam cadastradas no arquivo
+<strong><code>sources.yaml</code></strong>. Para incluir um modelo novo,
+não é preciso mexer no código.</p>
+<div class="dica">
+<p><strong>Atalho:</strong> rode <code>python sismom_subset.py</code>
+sem argumentos para abrir o <strong>modo interativo</strong>, que
+pergunta a fonte, a rodada, a variável, a área, o período e os
+níveis.</p>
+</div>
+<h1 data-number="2" id="instalação"><span class="header-section-number">2</span> Instalação</h1>
+<h2 data-number="2.1" id="requisitos"><span class="header-section-number">2.1</span> Requisitos</h2>
+<ul>
+<li>Python 3.10 ou mais novo</li>
+<li>Acesso HTTPS a <code>ftp.cptec.inpe.br</code></li>
+</ul>
+<h2 data-number="2.2" id="dependências"><span class="header-section-number">2.2</span> Dependências</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install numpy pandas xarray h5py netCDF4 fsspec aiohttp pyyaml</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install rasterio   <span class="co"># opcional: GeoTIFF, COG, XML e WMS</span></span></code></pre></div>
+<p>Com conda/mamba:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">mamba</span> install <span class="at">-c</span> conda-forge numpy pandas xarray h5py netcdf4 fsspec aiohttp pyyaml rasterio</span></code></pre></div>
+<h2 data-number="2.3" id="arquivos"><span class="header-section-number">2.3</span> Arquivos</h2>
+<p>Coloque os dois arquivos na mesma pasta:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Arquivo</th>
+<th>Para que serve</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>sismom_subset.py</code></td>
+<td>o script</td>
+</tr>
+<tr class="even">
+<td><code>sources.yaml</code></td>
+<td>o cadastro das fontes (modelos)</td>
+</tr>
+<tr class="odd">
+<td><code>sismom_convert.py</code></td>
+<td>opcional: converte NetCDF que já existem (a conversão do recorte já
+está embutida no <code>sismom_subset.py</code>)</td>
+</tr>
+<tr class="even">
+<td><code>exemplos.sh</code> / <code>exemplos.bat</code></td>
+<td>opcional: roteiro com 19 exemplos de extração e conversão, para
+Linux/macOS e Windows (ver <a href="#roteiro-de-exemplos-de-extração-e-conversão">Roteiro de
+exemplos</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>Se o YAML estiver em outro lugar, indique o caminho com
+<code>--sources caminho/sources.yaml</code>.</p>
+<div class="nota">
+<p><strong>Proxy:</strong> o script respeita as variáveis
+<code>HTTPS_PROXY</code>/<code>HTTP_PROXY</code> do ambiente. Na rede do
+INPE com proxy, basta defini-las antes de rodar.</p>
+</div>
+<h1 data-number="3" id="início-rápido"><span class="header-section-number">3</span> Início rápido</h1>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. Quais fontes existem?</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">--list-sources</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Quais variáveis tem a rodada de 15/12/2026 do Eta?</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">--list-vars</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. Temperatura a 2 m sobre a região de SP, primeiras 24 h</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">--var</span> tas <span class="dt">\</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-16T00</span></code></pre></div>
+<p>O arquivo é gravado na pasta atual, com um nome que descreve o
+recorte:</p>
+<pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc</code></pre>
+<h1 data-number="4" id="fontes-cadastradas"><span class="header-section-number">4</span> Fontes cadastradas</h1>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Fonte</th>
+<th>Modelo e domínio</th>
+<th>Grade</th>
+<th>Tabelas</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>eta</code></td>
+<td>Eta 4.4.1 regional, atmosfera (América do Sul)</td>
+<td>0,1° regular (1806 × 1061)</td>
+<td><code>1hr</code>, <code>6hrPlevPt</code>, <code>fx</code></td>
+</tr>
+<tr class="even">
+<td><code>besm-atmos</code></td>
+<td>BESM 3.0 global, atmosfera</td>
+<td>~1,9° (192 × 96)</td>
+<td><code>6hrPlev</code>, <code>6hrPlevPt</code>, <code>day</code>,
+<code>fx</code></td>
+</tr>
+<tr class="odd">
+<td><code>besm-ocean</code></td>
+<td>BESM 3.0 global, oceano e gelo marinho (MOM6)</td>
+<td>1° (360 × 312)</td>
+<td><code>Oday</code>, <code>SIday</code>, <code>Ofx</code></td>
+</tr>
+<tr class="even">
+<td><code>mom-regional</code></td>
+<td>MOM6 regional, Atlântico Sul tropical</td>
+<td>1/28° (571 × 857)</td>
+<td><code>Ohr</code>, <code>Oday</code>, <code>Ofx</code></td>
+</tr>
+</tbody>
+</table>
+<p>As tabelas seguem o padrão CMIP: <code>1hr</code> é horária,
+<code>6hrPlev</code> é a cada 6 h, <code>6hrPlevPt</code> é a cada 6 h
+em níveis de pressão,
+<code>day</code>/<code>Oday</code>/<code>SIday</code> são diárias e
+<code>fx</code>/<code>Ofx</code> são campos fixos (orografia, máscara
+terra-mar, batimetria).</p>
+<pre class="text"><code>$ python sismom_subset.py --list-sources
+eta            Eta 4.4.1 regional, atmosfera, 10 km (grade regular 0,1°), forçado pelo BESM
+               https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/{run}/regional/eta/
+besm-atmos     BESM 3.0 global, atmosfera (TQ062, ~1,9°), tabelas 6hrPlev/6hrPlevPt/day/fx
+               https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/{run}/global/atmos/
+besm-ocean     BESM 3.0 global, oceano e gelo marinho (MOM6, 1°/0,5°), tabelas Oday/SIday/Ofx
+               https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/{run}/global/ocean/
+mom-regional   MOM6 regional, oceano do Atlântico Sul tropical (1/28°), tabelas Ohr/Oday/Ofx
+               https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/{run}/regional/mom/</code></pre>
+<h1 data-number="5" id="explorando-os-dados"><span class="header-section-number">5</span> Explorando os dados</h1>
+<p>Antes de recortar, use os comandos de listagem para saber o que
+existe.</p>
+<h2 data-number="5.1" id="rodadas-disponíveis---list-runs"><span class="header-section-number">5.1</span> Rodadas disponíveis:
+<code>--list-runs</code></h2>
+<pre class="text"><code>$ python sismom_subset.py -s eta --list-runs
+2026083100
+2026112800
+...
+2026121600
+2026121700</code></pre>
+<p>A rodada pode ser informada como <code>2026121500</code>,
+<code>20261215</code> (assume 00 UTC), <code>2026-12-15</code> ou
+<code>latest</code>. O padrão é <code>latest</code>, que pega a rodada
+mais recente <strong>que já tem arquivos publicados</strong> para aquela
+fonte.</p>
+<h2 data-number="5.2" id="variáveis-de-uma-rodada---list-vars"><span class="header-section-number">5.2</span> Variáveis de uma rodada:
+<code>--list-vars</code></h2>
+<pre class="text"><code>$ python sismom_subset.py -s besm-atmos -r 2026121500 --list-vars
+amdl:6hrPlev                31K  amdl_6hrPlev_BESM-3p0_dcppB-forecast_s2026121500-...
+amdl:day                   165K  amdl_day_BESM-3p0_dcppB-forecast_s2026121500-...
+clt:6hrPlev                 77K  clt_6hrPlev_BESM-3p0_dcppB-forecast_s2026121500-...
+...</code></pre>
+<p>Cada linha mostra <code>variável:tabela</code>, o tamanho do arquivo
+no servidor e o nome do arquivo.</p>
+<p>Com <strong><code>-l</code> / <code>--long-names</code></strong>, o
+nome do arquivo é trocado pelo <strong>nome longo</strong> e pela
+unidade da variável, lidos do cabeçalho de cada arquivo. Isso leva
+alguns segundos a mais:</p>
+<pre class="text"><code>$ python sismom_subset.py -s mom-regional -r 2026121500 --list-vars -l
+(lendo os nomes longos de 16 arquivos...)
+coriolis:Ofx               ...  Coriolis parameter at corner (Bu) points [s-1]
+deptho:Ofx                 ...  Sea Floor Depth [m]
+so:Ohr                     ...  Sea Water Salinity [psu]
+thetao:Ohr                 ...  Sea Water Potential Temperature [degC]
+tos:Ohr                    ...  Sea Surface Temperature [degC]
+zos:Ohr                    ...  Sea surface height above geoid [m]
+...</code></pre>
+<p>O nome longo e a unidade aparecem exatamente como estão nos arquivos.
+Em algumas variáveis do Eta e do BESM o atributo <code>units</code> está
+vazio, e nesse caso só o nome aparece.</p>
+<h2 data-number="5.3" id="detalhes-de-uma-variável---info"><span class="header-section-number">5.3</span> Detalhes de uma variável:
+<code>--info</code></h2>
+<p>Mostra as dimensões, o domínio, o período, os níveis e o tamanho dos
+blocos:</p>
+<pre class="text"><code>$ python sismom_subset.py -s eta -r 2026121500 --var ta --info -q
+ta:6hrPlevPt  Temperature  (ta_6hrPlevPt_ETA-4p4p1_dcppB-forecast_s2026121500-...)
+  dims: {&#39;time&#39;: 121, &#39;lev&#39;: 22, &#39;lat&#39;: 1061, &#39;lon&#39;: 1806}  chunks: (1, 1, 1061, 1806)
+  lat (lat): -66.494 a 39.506
+  lon (lon): -135.348 a 45.152
+  tempo: 2026-12-15 00:00:00 a 2027-01-14 00:00:00 (121 passos)
+  níveis (lev, hPa): 1020 1000 950 925 900 850 800 750 700 650 600 550 500 450 400
+                     350 300 250 200 150 100 50</code></pre>
+<h2 data-number="5.4" id="níveis-de-todos-os-arquivos---list-levels"><span class="header-section-number">5.4</span> Níveis de todos os arquivos:
+<code>--list-levels</code></h2>
+<p>Lê só o cabeçalho de cada arquivo da rodada e agrupa as variáveis
+pela coordenada vertical:</p>
+<pre class="text"><code>$ python sismom_subset.py -s besm-atmos -r 2026121500 --list-levels
+# níveis verticais — fonte besm-atmos, rodada 2026121500
+
+lev (hPa), 18 níveis:
+  1000 925 850 775 700 500 400 300 250 200 150 100 70 50 30 20 10 3
+  variáveis: cvlh:6hrPlevPt, cvlh:day, ..., zg:6hrPlevPt, zg:day</code></pre>
+<p>Níveis de cada fonte na rodada 2026121500, conferidos nos
+arquivos:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Fonte</th>
+<th>Coordenada</th>
+<th>Níveis</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>eta</code></td>
+<td><code>lev</code> (hPa), 22 níveis</td>
+<td>1020, 1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500,
+450, 400, 350, 300, 250, 200, 150, 100, 50</td>
+</tr>
+<tr class="even">
+<td><code>besm-atmos</code></td>
+<td><code>lev</code> (hPa), 18 níveis</td>
+<td>1000, 925, 850, 775, 700, 500, 400, 300, 250, 200, 150, 100, 70, 50,
+30, 20, 10, 3</td>
+</tr>
+<tr class="odd">
+<td><code>besm-ocean</code></td>
+<td><code>z_l</code> (m), 50 níveis</td>
+<td>5 a 215 de 10 em 10 m, depois 225,14 … 5316,57</td>
+</tr>
+<tr class="even">
+<td><code>besm-ocean</code></td>
+<td><code>ct</code> (m), 5 valores</td>
+<td>1e-10, 0,1, 0,3, 0,7, 1,1 (categorias de espessura do gelo, só em
+<code>cn:SIday</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>mom-regional</code></td>
+<td><code>z_l</code> (m), 75 níveis</td>
+<td>1, 3, 5, 7, 9,005, 11,015 … 6375</td>
+</tr>
+</tbody>
+</table>
+<p>A lista completa, com todos os valores e as variáveis de cada grupo,
+está no documento <strong>“Níveis verticais dos arquivos do
+SisMOM”</strong>.</p>
+<h2 data-number="5.5" id="variável-em-mais-de-uma-tabela"><span class="header-section-number">5.5</span> Variável em mais de uma
+tabela</h2>
+<p>No BESM, a mesma variável aparece em mais de uma frequência. Nesse
+caso, o script pede que você escolha a tabela:</p>
+<pre class="text"><code>$ python sismom_subset.py -s besm-atmos -r 2026121500 --var tas
+erro: &#39;tas&#39; existe em mais de uma tabela (6hrPlev, day); use --var tas:6hrPlev ou --table</code></pre>
+<p>Há duas formas de escolher:</p>
+<ul>
+<li><code>--var tas:day</code> escolhe a tabela de cada variável;</li>
+<li><code>--table day</code> vale para todas as variáveis do
+comando.</li>
+</ul>
+<h1 data-number="6" id="fazendo-recortes"><span class="header-section-number">6</span> Fazendo recortes</h1>
+<h2 data-number="6.1" id="área"><span class="header-section-number">6.1</span> Área</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Opção</th>
+<th>Exemplo</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--bbox LON_MIN LAT_MIN LON_MAX LAT_MAX</code></td>
+<td><code>--bbox -48 -25 -44 -21</code></td>
+<td>caixa (ordem: oeste, sul, leste, norte)</td>
+</tr>
+<tr class="even">
+<td><code>--lat MIN MAX</code> e <code>--lon MIN MAX</code></td>
+<td><code>--lat -25 -21 --lon -48 -44</code></td>
+<td>a mesma caixa, com os limites separados</td>
+</tr>
+<tr class="odd">
+<td><code>--point LON LAT</code></td>
+<td><code>--point -46.63 -23.55</code></td>
+<td>série no ponto de grade mais próximo</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>A longitude pode ser dada em <strong>−180..180</strong> ou
+<strong>0..360</strong>. O script converte para a convenção de cada
+arquivo (o BESM atmosfera usa 0..360 e o oceano global usa
+−280..80).</li>
+<li>Caixas que <strong>cruzam a linha de data</strong> funcionam, por
+exemplo <code>--bbox 170 -10 -170 10</code>.</li>
+<li>Se a caixa for menor que a resolução da grade, o script devolve o
+ponto de grade mais próximo.</li>
+<li>Sem nenhuma opção de área, o recorte cobre o domínio inteiro.</li>
+</ul>
+<h2 data-number="6.2" id="período"><span class="header-section-number">6.2</span> Período</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Opção</th>
+<th>Formatos aceitos</th>
+<th>Observação</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--start</code></td>
+<td><code>2026-12-15T06</code>, <code>2026-12-15 06:00</code>,
+<code>2026121506</code>, <code>2026-12-15</code></td>
+<td>início em UTC, inclusivo</td>
+</tr>
+<tr class="even">
+<td><code>--end</code></td>
+<td>os mesmos</td>
+<td>fim em UTC, inclusivo</td>
+</tr>
+<tr class="odd">
+<td><code>--step N</code></td>
+<td>inteiro</td>
+<td>pega 1 a cada N passos de tempo (por exemplo, <code>--step 3</code>
+em dados horários dá 3 em 3 h)</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="6.3" id="níveis-verticais"><span class="header-section-number">6.3</span> Níveis verticais</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Opção</th>
+<th>Exemplo</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--levels</code></td>
+<td><code>--levels 850 500 200</code></td>
+<td>níveis exatos: hPa na atmosfera, metros no oceano</td>
+</tr>
+<tr class="even">
+<td><code>--level-range MIN MAX</code></td>
+<td><code>--level-range 0 100</code></td>
+<td>todos os níveis no intervalo (útil para profundidade)</td>
+</tr>
+</tbody>
+</table>
+<p>Para ver quais níveis existem, use <code>--info</code> (uma variável)
+ou <code>--list-levels</code> (todos os arquivos da rodada). Em
+<code>--levels</code>, o valor pode diferir em até 0,01 do valor do
+arquivo, então <code>--levels 9</code> não encontra o nível 9,005 m do
+MOM, mas <code>--levels 9.005</code> ou <code>--levels 9.01</code>
+encontram.</p>
+<h2 data-number="6.4" id="saída"><span class="header-section-number">6.4</span> Saída</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Opção</th>
+<th>Comportamento</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>-o pasta/</code> (padrão: <code>.</code>)</td>
+<td>grava um arquivo por variável, com nome automático</td>
+</tr>
+<tr class="even">
+<td><code>-o arquivo.nc</code></td>
+<td>nome exato (só quando o comando tem uma variável)</td>
+</tr>
+<tr class="odd">
+<td><code>-o arquivo.tif</code> / <code>.ctl</code> / <code>.csv</code>
+/ <code>.geojson</code> …</td>
+<td>com uma variável, a extensão do <code>-o</code> já escolhe o formato
+de saída</td>
+</tr>
+<tr class="even">
+<td><code>-f</code> /
+<code>--format nc grads bin tif cog asc txt csv geojson xml wms</code></td>
+<td>um ou mais formatos (padrão <code>nc</code>). Sem <code>nc</code> na
+lista, o NetCDF intermediário é apagado e só ficam os formatos pedidos.
+<code>tif</code>, <code>cog</code>, <code>asc</code>, <code>xml</code> e
+<code>wms</code> geram <strong>uma imagem por tempo e
+nível</strong></td>
+</tr>
+<tr class="odd">
+<td><code>--undef VALOR</code></td>
+<td>valor de dado ausente nos formatos binário e GIS</td>
+</tr>
+<tr class="even">
+<td><code>--csv-sem-cabecalho</code></td>
+<td>grava o CSV sem as linhas <code>#</code> de grade, só com a linha de
+colunas</td>
+</tr>
+<tr class="odd">
+<td><code>--complevel 0-9</code></td>
+<td>compressão zlib do NetCDF de saída (padrão 4)</td>
+</tr>
+</tbody>
+</table>
+<p>O nome automático segue o padrão
+<code>fonte_variável_tabela_rodada_latS_N_lonW_E_início-fim.nc</code>;
+os outros formatos usam o mesmo nome com a extensão deles (veja <a href="#conversão-de-formatos-binário-e-gis">Conversão de
+formatos</a>).</p>
+<h1 data-number="7" id="exemplos"><span class="header-section-number">7</span> Exemplos</h1>
+<h2 data-number="7.1" id="eta-temperatura-a-2-m-de-3-em-3-horas"><span class="header-section-number">7.1</span> Eta: temperatura a 2 m, de 3 em
+3 horas</h2>
+<pre class="text"><code>$ python sismom_subset.py -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 \
+      --start 2026-12-15T00 --end 2026-12-16T00 --step 3 -o saida/
+fonte eta, rodada 2026121500
+[eta/tas:1hr] 1 arquivo(s); lendo metadados
+  recorte {&#39;time&#39;: 9, &#39;lat&#39;: 40, &#39;lon&#39;: 40}: 36 MB a ler do servidor
+  salvo em saida/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc (0.06 MB, 3 s)</code></pre>
+<h2 data-number="7.2" id="eta-vento-e-geopotencial-em-850-e-500-hpa"><span class="header-section-number">7.2</span> Eta: vento e geopotencial em
+850 e 500 hPa</h2>
+<div class="sourceCode" id="cb13"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">--var</span> ua va zg <span class="at">--levels</span> 850 500 <span class="dt">\</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="at">--bbox</span> <span class="at">-60</span> <span class="at">-35</span> <span class="at">-35</span> <span class="at">-10</span> <span class="at">--start</span> 2026-12-20 <span class="at">--end</span> 2026-12-22 <span class="at">-o</span> saida/</span></code></pre></div>
+<h2 data-number="7.3" id="eta-precipitação-acumulada-horária-em-um-ponto-são-paulo"><span class="header-section-number">7.3</span> Eta: precipitação acumulada
+horária em um ponto (São Paulo)</h2>
+<div class="sourceCode" id="cb14"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">--var</span> pr <span class="dt">\</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="at">--point</span> <span class="at">-46.63</span> <span class="at">-23.55</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-22 <span class="at">-o</span> pr_sp.nc</span></code></pre></div>
+<h2 data-number="7.4" id="besm-atmosfera-duas-variáveis-diárias-e-níveis-de-pressão"><span class="header-section-number">7.4</span> BESM atmosfera: duas variáveis
+diárias e níveis de pressão</h2>
+<pre class="text"><code>$ python sismom_subset.py -s besm-atmos -r 2026121500 --var ta:day pr:day \
+      --levels 850 200 --bbox -80 -40 -30 10 -o saida/
+fonte besm-atmos, rodada 2026121500
+[besm-atmos/ta:day] 1 arquivo(s); lendo metadados
+  recorte {&#39;time&#39;: 31, &#39;lev&#39;: 2, &#39;lat&#39;: 26, &#39;lon&#39;: 27}: 4 MB a ler do servidor
+  salvo em saida/besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2027011500.nc
+[besm-atmos/pr:day] 1 arquivo(s); lendo metadados
+  recorte {&#39;time&#39;: 31, &#39;lat&#39;: 26, &#39;lon&#39;: 27}: 2 MB a ler do servidor
+  salvo em saida/besm-atmos_pr_day_2026121500_lat-40_10_lon-80_-30_2026121600-2027011500.nc</code></pre>
+<h2 data-number="7.5" id="besm-oceano-temperatura-até-100-m-de-profundidade"><span class="header-section-number">7.5</span> BESM oceano: temperatura até
+100 m de profundidade</h2>
+<pre class="text"><code>$ python sismom_subset.py -s besm-ocean -r 2026121500 --var thetao \
+      --bbox -50 -30 -30 -10 --level-range 0 100 --start 2026-12-15 --end 2026-12-18 -o saida/
+[besm-ocean/thetao:Oday] 1 arquivo(s); lendo metadados
+  recorte {&#39;time&#39;: 3, &#39;z_l&#39;: 10, &#39;yh&#39;: 40, &#39;xh&#39;: 20}: 8 MB a ler do servidor
+  salvo em saida/besm-ocean_thetao_Oday_2026121500_lat-30_-10_lon-50_-30_2026121512-2026121712.nc</code></pre>
+<h2 data-number="7.6" id="besm-oceano-região-que-cruza-a-linha-de-data-pacífico-equatorial"><span class="header-section-number">7.6</span> BESM oceano: região que cruza a
+linha de data (Pacífico equatorial)</h2>
+<div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">--var</span> tos <span class="at">--bbox</span> 170 <span class="at">-10</span> <span class="at">-170</span> 10 <span class="at">-o</span> pacifico.nc</span></code></pre></div>
+<h2 data-number="7.7" id="mom-regional-série-horária-da-tsm-em-frente-a-salvador"><span class="header-section-number">7.7</span> MOM regional: série horária da
+TSM em frente a Salvador</h2>
+<pre class="text"><code>$ python sismom_subset.py -s mom-regional -r 2026121500 --var tos \
+      --point -38.4 -13.1 --start 2026-12-15 --end 2026-12-16 -o saida/tos_salvador.nc
+[mom-regional/tos:Ohr] 1 arquivo(s); lendo metadados
+  recorte {&#39;time&#39;: 24, &#39;yh&#39;: 1, &#39;xh&#39;: 1}: 20 MB a ler do servidor
+  salvo em saida/tos_salvador.nc (0.03 MB, 3 s)</code></pre>
+<h2 data-number="7.8" id="campos-fixos-orografia-máscara-batimetria"><span class="header-section-number">7.8</span> Campos fixos (orografia,
+máscara, batimetria)</h2>
+<div class="sourceCode" id="cb19"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">--var</span> orog sftlf <span class="at">--bbox</span> <span class="at">-55</span> <span class="at">-35</span> <span class="at">-35</span> <span class="at">-15</span> <span class="at">-o</span> fixos/</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> mom-regional <span class="at">--var</span> deptho <span class="at">--bbox</span> <span class="at">-40</span> <span class="at">-20</span> <span class="at">-35</span> <span class="at">-15</span> <span class="at">-o</span> fixos/</span></code></pre></div>
+<h2 data-number="7.9" id="estimar-antes-de-baixar---dry-run"><span class="header-section-number">7.9</span> Estimar antes de baixar:
+<code>--dry-run</code></h2>
+<pre class="text"><code>$ python sismom_subset.py -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 --dry-run
+[eta/tas:1hr] 1 arquivo(s); lendo metadados
+  recorte {&#39;time&#39;: 721, &#39;lat&#39;: 40, &#39;lon&#39;: 40}: 2,876 MB a ler do servidor</code></pre>
+<h2 data-number="7.10" id="modo-interativo"><span class="header-section-number">7.10</span> Modo interativo</h2>
+<pre class="text"><code>$ python sismom_subset.py
+
+Fontes cadastradas:
+  1) eta            Eta 4.4.1 regional, atmosfera, 10 km ...
+  2) besm-atmos     BESM 3.0 global, atmosfera ...
+  3) besm-ocean     BESM 3.0 global, oceano e gelo marinho ...
+  4) mom-regional   MOM6 regional, oceano do Atlântico Sul tropical ...
+Escolha a fonte (número ou nome) [1]: 2
+Rodadas mais recentes: 2026121000 ... 2026121600 2026121700
+Rodada (AAAAMMDDHH, AAAA-MM-DD ou latest) [latest]: 2026121500
+
+Variáveis de besm-atmos/2026121500:
+  (lendo os nomes longos de 120 arquivos...)
+  amdl    6hrPlev, day       ...
+  pr      6hrPlev, day       TOTAL PRECIPITATION
+  ta      6hrPlevPt, day     TIME MEAN ABSOLUTE TEMPERATURE
+  tas     6hrPlev, day       TIME MEAN TEMP AT 2-M FROM SFC
+  ...
+Variável(is), separadas por espaço (ex.: tas ou ta:day): ta orog
+  &#39;ta&#39; existe em 6hrPlevPt, day. Qual tabela [6hrPlevPt]: day
+Área lon_min lat_min lon_max lat_max (vazio = domínio todo; 2 números = ponto lon lat): -50 -25 -40 -15
+Início (vazio = desde o começo): 2026-12-16
+Fim (vazio = até o final): 2026-12-17
+  níveis de ta:day (lev, hPa): 1000 925 850 775 700 500 400 300 250 200 150 100 70 50 30 20 10 3
+  (orog:fx não tem níveis; a escolha vale só para as outras)
+Níveis (ex.: 850 500, ou faixa 0-100; vazio = todos): 850 200
+Pasta de saída [.]: saida</code></pre>
+<p>Por padrão, a lista de variáveis do modo interativo mostra o
+<strong>nome longo</strong> e a unidade de cada variável, com as tabelas
+disponíveis lado a lado. Para uma lista mais curta e rápida, só com
+<code>var:tabela</code>, use
+<code>python sismom_subset.py -i --short-names</code>.</p>
+<p>O modo interativo só faz as perguntas que se aplicam às variáveis
+escolhidas:</p>
+<ul>
+<li><strong>Níveis:</strong> a pergunta só aparece se alguma variável
+tiver dimensão vertical. Antes dela, o script mostra os níveis
+disponíveis. Para variáveis de superfície, como <code>tos</code> do
+<code>mom-regional</code> ou <code>tas</code> do Eta, a pergunta é
+pulada. Você pode responder com uma lista (<code>850 500</code>) ou com
+uma faixa (<code>0-100</code>).</li>
+<li><strong>Período:</strong> é pulado quando todas as variáveis são
+campos fixos (<code>fx</code>/<code>Ofx</code>).</li>
+<li><strong>Tabela:</strong> se a variável existir em mais de uma
+tabela, o script pergunta qual usar.</li>
+<li><strong>Respostas inválidas:</strong> uma área, data ou nível mal
+digitado faz o script perguntar de novo, sem encerrar.</li>
+</ul>
+<p>Para forçar o modo interativo junto com outras opções, por exemplo
+outro YAML, use <code>-i</code>.</p>
+<h1 data-number="8" id="conversão-de-formatos-binário-e-gis"><span class="header-section-number">8</span> Conversão de formatos (binário e
+GIS)</h1>
+<p>A conversão está <strong>embutida no
+<code>sismom_subset.py</code></strong>: com <code>-f/--format</code>, o
+script já entrega o dado no formato pedido, sem depender de outro
+arquivo. Quando <code>nc</code> não está na lista, o NetCDF é só um
+passo intermediário, gravado numa pasta temporária e apagado no fim, e
+na pasta de saída ficam só os arquivos pedidos.</p>
+<p>O <code>sismom_convert.py</code> é opcional. Ele serve para converter
+NetCDF que já existem (de recortes antigos ou qualquer NetCDF CF em
+grade lat/lon) e usa o código do <code>sismom_subset.py</code>, então os
+dois precisam estar na mesma pasta.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Formato</th>
+<th>Arquivos gerados</th>
+<th>Para que serve</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>nc</code></td>
+<td><code>.nc</code></td>
+<td>NetCDF4 do recorte (padrão)</td>
+</tr>
+<tr class="even">
+<td><code>grads</code></td>
+<td><code>.ctl</code> + <code>.bin</code></td>
+<td>binário GrADS (float32 little-endian), pronto para <code>open</code>
+no GrADS, no CDO e em scripts Fortran/C</td>
+</tr>
+<tr class="odd">
+<td><code>bin</code></td>
+<td><code>_raw.bin</code> + <code>_raw.json</code></td>
+<td>binário bruto float32 na ordem C (tempo, nível, lat, lon), com as
+dimensões, coordenadas e o <code>undef</code> descritos no JSON</td>
+</tr>
+<tr class="even">
+<td><code>tif</code></td>
+<td><code>_AAAAMMDDHH[_nível].tif</code></td>
+<td>GeoTIFF em EPSG:4326, <strong>uma imagem por tempo e nível</strong>,
+com variável, tempo, nível e unidade nas tags (requer
+<code>rasterio</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>cog</code></td>
+<td><code>_AAAAMMDDHH[_nível]_cog.tif</code></td>
+<td>Cloud Optimized GeoTIFF (blocos internos 256 × 256,
+<em>overviews</em> e compressão deflate), uma imagem por tempo e nível;
+pode ser servido direto por HTTP para WebGIS (requer
+<code>rasterio</code>)</td>
+</tr>
+<tr class="even">
+<td><code>asc</code></td>
+<td><code>.asc</code> + <code>.prj</code> +
+<code>.asc.aux.xml</code></td>
+<td>Esri ASCII Grid para GIS, um arquivo por tempo/nível; variável,
+unidade, tempo e nível vão no <code>.aux.xml</code>, que o QGIS/GDAL lê
+(sem dependências extras)</td>
+</tr>
+<tr class="odd">
+<td><code>txt</code></td>
+<td><code>.txt</code></td>
+<td>ASCII com <strong>cabeçalho completo da grade</strong> e todos os
+tempos/níveis num arquivo só (ver abaixo)</td>
+</tr>
+<tr class="even">
+<td><code>csv</code></td>
+<td><code>.csv</code></td>
+<td>tabela longa (<code>time</code>, nível, <code>lat</code>,
+<code>lon</code> e o valor), com a <strong>descrição da grade no
+cabeçalho</strong> em linhas <code>#</code></td>
+</tr>
+<tr class="odd">
+<td><code>geojson</code></td>
+<td><code>.geojson</code></td>
+<td>pontos de grade com os valores de cada tempo/nível nas propriedades
+(até 200 mil pontos); o arquivo traz <code>bbox</code>, <code>crs</code>
+e um membro <code>grid</code> com a descrição da grade</td>
+</tr>
+<tr class="even">
+<td><code>xml</code></td>
+<td><code>_AAAAMMDDHH[_nível].xml</code></td>
+<td>metadados <strong>ISO 19115/19139</strong> de cada imagem (título,
+resumo, instituição, contato, licença, extensão geográfica, tempo,
+nível, mínimo e máximo, arquivo de origem), com o mesmo nome das imagens
+<code>tif</code></td>
+</tr>
+<tr class="odd">
+<td><code>wms</code></td>
+<td>pasta <code>_wms/</code></td>
+<td>pacote pronto para publicar como <strong>WMS</strong> com as
+dimensões <code>TIME</code> e <code>ELEVATION</code>: COGs, XML ISO
+19139, mapfile do MapServer, ImageMosaic + SLD + script REST do
+GeoServer (ver <a href="#publicação-em-wms-mapserver-e-geoserver">Publicação em
+WMS</a>)</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="8.1" id="no-recorte--f---format"><span class="header-section-number">8.1</span> No recorte: <code>-f</code> /
+<code>--format</code></h2>
+<div class="sourceCode" id="cb22"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="co"># recorte já convertido para GrADS e GeoTIFF; sem &quot;nc&quot; na lista, só .ctl/.bin/.tif ficam na pasta</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">--var</span> tas pr <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="dt">\</span></span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-16 <span class="at">-f</span> grads tif <span class="at">-o</span> saida/</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="co"># mantendo também o NetCDF</span></span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> besm-atmos <span class="at">--var</span> ta:day <span class="at">--levels</span> 850 200 <span class="at">--bbox</span> <span class="at">-80</span> <span class="at">-40</span> <span class="at">-30</span> 10 <span class="at">-f</span> nc grads csv</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a><span class="co"># com uma variável, a extensão do -o já escolhe o formato</span></span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> mom-regional <span class="at">--var</span> tos <span class="at">--point</span> <span class="at">-38.4</span> <span class="at">-13.1</span> <span class="dt">\</span></span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-16 <span class="at">-o</span> tsm_salvador.csv</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">--var</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-16 <span class="at">-o</span> tas_sp.tif</span></code></pre></div>
+<p>Saída típica:</p>
+<pre class="text"><code>[eta/tas:1hr] 1 arquivo(s); lendo metadados
+  recorte {&#39;time&#39;: 4, &#39;lat&#39;: 40, &#39;lon&#39;: 40}: 16 MB a ler do servidor
+  recorte lido (3 s); convertendo para grads, tif, txt
+  salvo em out/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503.ctl
+  salvo em out/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503.bin
+  salvo em out/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_2026121500.tif
+  salvo em out/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_2026121501.tif
+  salvo em out/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_2026121502.tif
+  salvo em out/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_2026121503.tif
+  salvo em out/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503.txt</code></pre>
+<p>Extensões reconhecidas no <code>-o</code>: <code>.nc</code>,
+<code>.ctl</code> (GrADS), <code>.bin</code> (bruto), <code>.tif</code>,
+<code>.asc</code>, <code>.txt</code>, <code>.csv</code>,
+<code>.geojson</code>. Com <code>-o tas_sp.tif</code>, as imagens saem
+como <code>tas_sp_2026121500.tif</code>,
+<code>tas_sp_2026121501.tif</code> etc.</p>
+<p><strong>Nome das imagens.</strong> Nos formatos de uma imagem por
+tempo e nível, o sufixo é o tempo em UTC (<code>AAAAMMDDHH</code>, ou
+<code>AAAAMMDDHHmm</code> quando há minutos, como nos dados horários do
+MOM às <code>hh:30</code>) seguido do nível, com <code>p</code> no lugar
+do ponto decimal: <code>_2026121600_850.tif</code>,
+<code>_202612150630_9p005.tif</code>. Campos fixos usam
+<code>_fixo</code>.</p>
+<p>No modo interativo, o script pergunta os formatos depois dos níveis
+(o padrão é <code>nc</code>).</p>
+<h2 data-number="8.2" id="sozinho-python-sismom_convert.py"><span class="header-section-number">8.2</span> Sozinho:
+<code>python sismom_convert.py</code></h2>
+<div class="sourceCode" id="cb24"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_convert.py recorte.nc <span class="at">--to</span> grads tif csv</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_convert.py saida/<span class="pp">*</span>.nc <span class="at">--to</span> tif <span class="at">-o</span> gis/</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_convert.py recorte.nc <span class="at">--to</span> grads <span class="at">--undef</span><span class="op">=</span>-9.99e8</span></code></pre></div>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Opção</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--to</code> / <code>-t</code></td>
+<td>um ou mais formatos:
+<code>grads bin tif cog asc txt csv geojson xml wms</code></td>
+</tr>
+<tr class="even">
+<td><code>-o</code></td>
+<td>pasta de saída (padrão: a do arquivo de entrada)</td>
+</tr>
+<tr class="odd">
+<td><code>--var</code></td>
+<td>variável a converter (padrão: a principal do arquivo)</td>
+</tr>
+<tr class="even">
+<td><code>--undef</code></td>
+<td>valor de dado ausente (padrão: o <code>_FillValue</code> nos
+binários, <code>-9999</code> nos rasters e vazio no CSV)</td>
+</tr>
+<tr class="odd">
+<td><code>--csv-sem-cabecalho</code></td>
+<td>CSV sem as linhas <code>#</code> da grade</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="8.3" id="como-biblioteca"><span class="header-section-number">8.3</span> Como biblioteca</h2>
+<div class="sourceCode" id="cb25"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sismom_subset <span class="im">import</span> convert</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>arquivos <span class="op">=</span> convert(<span class="st">&quot;recorte.nc&quot;</span>, [<span class="st">&quot;grads&quot;</span>, <span class="st">&quot;tif&quot;</span>], out_dir<span class="op">=</span><span class="st">&quot;saida&quot;</span>)</span></code></pre></div>
+<h2 data-number="8.4" id="exemplo-de-.ctl-gerado"><span class="header-section-number">8.4</span> Exemplo de <code>.ctl</code>
+gerado</h2>
+<p>BESM, <code>ta</code> diária em 850 e 200 hPa:</p>
+<pre class="text"><code>dset ^besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2027011500.bin
+* níveis (hPa): 850 200
+title TIME MEAN ABSOLUTE TEMPERATURE - gerado por sismom_subset.py de ta_day_BESM-3p0_dcppB-forecast_s2026121500-r1i1p1f1_gn_20261216-20270115.nc
+undef 1e+20
+options little_endian
+xdef 27 linear -78.750000 1.87500000
+ydef 26 linear -38.237740 1.86525640
+zdef 2 levels 850 200
+tdef 31 linear 00:00Z16DEC2026 1dy
+vars 1
+ta 2 99 TIME MEAN ABSOLUTE TEMPERATURE
+endvars</code></pre>
+<p>O binário é gravado com a latitude de sul para norte e a longitude de
+oeste para leste, então o <code>.ctl</code> não precisa de
+<code>yrev</code>. As grades regulares usam <code>linear</code>, as não
+uniformes usam <code>levels</code>, e o <code>zdef</code> sempre lista
+os níveis explicitamente. Campos fixos
+(<code>fx</code>/<code>Ofx</code>) recebem um <code>tdef</code> fictício
+de um passo.</p>
+<h2 data-number="8.5" id="ascii-csv-e-geojson-com-informações-da-grade"><span class="header-section-number">8.5</span> ASCII, CSV e GeoJSON com
+informações da grade</h2>
+<p><strong><code>txt</code> (ASCII com cabeçalho completo).</strong> Um
+arquivo por variável. O cabeçalho, em linhas iniciadas por
+<code>#</code>, descreve a grade inteira. Depois dele vem um bloco por
+tempo/nível, com as linhas de norte para sul. Se a grade não for
+regular, o cabeçalho lista todas as latitudes e longitudes, sem
+interpolação:</p>
+<pre class="text"><code># SisMOM - recorte em ASCII gerado por sismom_subset.py
+# origem: tas_1hr_ETA-4p4p1_dcppB-forecast_s2026121500-r1i1p1f1_gr_2026121500-2027011400.nc
+# variavel: tas
+# nome_longo: Shelter Temperature
+# unidade: -
+# crs: EPSG:4326 (WGS 84, graus de latitude/longitude)
+# grade: regular
+# nx (colunas): 40
+# ny (linhas): 40
+# lon_min: -47.9476   lon_max: -44.0476   dx: 0.1
+# lat_min: -24.99423   lat_max: -21.09423   dy: 0.1
+# coordenadas: centro das células
+# undef: -9999
+# tempos: 9   inicio: 2026-12-15T00:00:00   fim: 2026-12-16T00:00:00   passo: 3hr
+# ordem: linhas de norte para sul (1a linha = lat_max), colunas de oeste para leste
+# blocos: 9, cada um com 40 linhas x 40 colunas, precedido por uma linha &#39;# bloco ...&#39;
+# bloco 1   tempo: 2026-12-15T00:00:00
+297.541 297.919 297.777 297.634 ...</code></pre>
+<p>Em Python, um bloco pode ser lido com
+<code>np.loadtxt(arquivo, comments=&quot;#&quot;, max_rows=ny, skiprows=...)</code>,
+ou o arquivo inteiro com
+<code>np.loadtxt(arquivo).reshape(-1, ny, nx)</code>.</p>
+<p><strong><code>asc</code> (Esri ASCII Grid).</strong> O cabeçalho Esri
+(<code>ncols</code>, <code>nrows</code>, <code>xllcorner</code>,
+<code>yllcorner</code>, <code>cellsize</code>,
+<code>NODATA_value</code>) já descreve a grade. Ele não pode ter linhas
+extras, porque o GDAL e o QGIS deixam de abrir o arquivo (testado). Por
+isso, variável, nome longo, unidade, tempo e nível vão no
+<code>.asc.aux.xml</code> ao lado, que o QGIS mostra em <em>Propriedades
+→ Informação</em>. O <code>.prj</code> traz o CRS.</p>
+<p><strong><code>csv</code>.</strong> Antes da linha de colunas, o CSV
+traz o mesmo cabeçalho <code>#</code> do <code>txt</code>, com o arquivo
+de origem no servidor, variável, unidade, CRS, grade, limites, undef,
+tempos, níveis e a lista das colunas:</p>
+<pre class="text"><code># SisMOM - recorte em CSV gerado por sismom_subset.py
+# origem: tos_Ohr_MOM-6_dcppB-forecast_s2026121500-r1i1p1f1_gn_2026121500-2027011323.nc
+# variavel: tos
+# nome_longo: Sea Surface Temperature
+# unidade: degC
+# crs: EPSG:4326 (WGS 84, graus de latitude/longitude)
+# grade: regular
+# nx (colunas): 1
+# ny (linhas): 1
+# lon_min: -38.388792   lon_max: -38.388792   dx: - (1 ponto)
+# lat_min: -13.109685   lat_max: -13.109685   dy: - (1 ponto)
+# coordenadas: centro das células
+# undef: vazio
+# tempos: 3   inicio: 2026-12-15T00:30:00   fim: 2026-12-15T02:30:00   passo: 1hr
+# linhas de dados: 3 (uma por tempo/ponto de grade)
+# colunas: time, lat, lon, tos
+# leitura: pandas.read_csv(arquivo, comment=&#39;#&#39;)
+time,lat,lon,tos
+2026-12-15T00:30:00,-13.1097,-38.3888,27.955
+2026-12-15T01:30:00,-13.1097,-38.3888,27.9085
+2026-12-15T02:30:00,-13.1097,-38.3888,27.877</code></pre>
+<p>Para ler o arquivo, use
+<code>pandas.read_csv(arquivo, comment=&quot;#&quot;)</code> em Python ou
+<code>read.csv(arquivo, comment.char = &quot;#&quot;)</code> em R. Para importar
+no QGIS ou no Excel, que não ignoram linhas <code>#</code>, gere o CSV
+sem o cabeçalho com <code>--csv-sem-cabecalho</code>, ou use a opção do
+QGIS que descarta as primeiras linhas.</p>
+<p><strong><code>geojson</code>.</strong> Além dos pontos, o arquivo tem
+<code>bbox</code>, <code>crs</code> (CRS84) e um membro
+<code>grid</code> com variável, unidade, <code>nx</code>,
+<code>ny</code>, limites, <code>dx</code>, <code>dy</code>, tempos,
+níveis e a lista das chaves de cada valor:</p>
+<div class="sourceCode" id="cb29"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="er">&quot;grid&quot;:</span> <span class="fu">{</span><span class="dt">&quot;variavel&quot;</span><span class="fu">:</span> <span class="st">&quot;tas&quot;</span><span class="fu">,</span> <span class="dt">&quot;nome_longo&quot;</span><span class="fu">:</span> <span class="st">&quot;Shelter Temperature&quot;</span><span class="fu">,</span> <span class="dt">&quot;nx&quot;</span><span class="fu">:</span> <span class="dv">40</span><span class="fu">,</span> <span class="dt">&quot;ny&quot;</span><span class="fu">:</span> <span class="dv">40</span><span class="fu">,</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;lon_min&quot;</span><span class="fu">:</span> <span class="fl">-47.9476</span><span class="fu">,</span> <span class="dt">&quot;lon_max&quot;</span><span class="fu">:</span> <span class="fl">-44.0476</span><span class="fu">,</span> <span class="dt">&quot;lat_min&quot;</span><span class="fu">:</span> <span class="fl">-24.99423</span><span class="fu">,</span> <span class="dt">&quot;lat_max&quot;</span><span class="fu">:</span> <span class="fl">-21.09423</span><span class="fu">,</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;dx&quot;</span><span class="fu">:</span> <span class="fl">0.1</span><span class="fu">,</span> <span class="dt">&quot;dy&quot;</span><span class="fu">:</span> <span class="fl">0.1</span><span class="fu">,</span> <span class="dt">&quot;grade_regular&quot;</span><span class="fu">:</span> <span class="kw">true</span><span class="fu">,</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;tempos&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;n&quot;</span><span class="fu">:</span> <span class="dv">9</span><span class="fu">,</span> <span class="dt">&quot;inicio&quot;</span><span class="fu">:</span> <span class="st">&quot;2026-12-15T00:00:00&quot;</span><span class="fu">,</span> <span class="dt">&quot;fim&quot;</span><span class="fu">:</span> <span class="st">&quot;2026-12-16T00:00:00&quot;</span><span class="fu">,</span> <span class="dt">&quot;passo&quot;</span><span class="fu">:</span> <span class="st">&quot;3hr&quot;</span><span class="fu">},</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;chaves&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;2026121500&quot;</span><span class="ot">,</span> <span class="st">&quot;2026121503&quot;</span><span class="ot">,</span> <span class="er">...</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
+<h2 data-number="8.6" id="publicação-em-wms-mapserver-e-geoserver"><span class="header-section-number">8.6</span> Publicação em WMS (MapServer e
+GeoServer)</h2>
+<p>Com <code>-f wms</code>, cada variável ganha uma pasta
+<code>..._wms/</code> pronta para virar uma camada WMS com
+<strong>dimensão de tempo (<code>TIME</code>) e de nível
+(<code>ELEVATION</code>)</strong>. O WMS é um serviço, não um formato de
+arquivo. Por isso o script entrega as imagens e a configuração dos dois
+servidores mais usados, e o servidor faz o resto.</p>
+<div class="sourceCode" id="cb30"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">--var</span> ta:day <span class="at">--levels</span> 850 200 <span class="dt">\</span></span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>    <span class="at">--bbox</span> <span class="at">-80</span> <span class="at">-40</span> <span class="at">-30</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-18 <span class="at">-f</span> wms <span class="at">-o</span> web/</span></code></pre></div>
+<pre class="text"><code>besm-atmos_ta_day_..._wms/
+  LEIAME.txt                     instruções e URLs de exemplo
+  CAMADA.map                     mapfile do MapServer
+  indice_CAMADA.geojson          índice das imagens (tempo, nível, caminho)
+  CAMADA.sld                     estilo (rampa viridis) para o GeoServer
+  publicar_geoserver.sh          publica no GeoServer pela API REST
+  imagens/
+    ta_t2026121600_z850.tif      COG, um por tempo e nível
+    ta_t2026121600_z200.tif
+    ...
+    indexer.properties           configuração do ImageMosaic
+    timeregex.properties         tempo lido do nome (_tAAAAMMDDHH)
+    elevationregex.properties    nível lido do nome (_zNÍVEL)
+  metadados/
+    ta_t2026121600_z850.xml      ISO 19139 de cada imagem
+    ...</code></pre>
+<p><code>CAMADA</code> é o nome da camada, no formato
+<code>fonte_variável_tabela_rodada</code> (ex.:
+<code>besm_atmos_ta_day_2026121500</code>). A escala de cores vai do
+mínimo ao máximo do recorte, e o valor ausente fica transparente.</p>
+<p><strong>MapServer.</strong> Copie a pasta para o servidor e aponte o
+<code>mapserv</code> para o <code>.map</code>:</p>
+<pre class="text"><code>http://SEU_SERVIDOR/cgi-bin/mapserv?map=/caminho/besm_atmos_ta_day_2026121500.map
+    &amp;SERVICE=WMS&amp;REQUEST=GetCapabilities
+...&amp;REQUEST=GetMap&amp;LAYERS=besm_atmos_ta_day_2026121500&amp;TIME=2026-12-17T00:00:00Z&amp;ELEVATION=200&amp;...</code></pre>
+<p>A camada principal tem as dimensões <code>time</code> e
+<code>elevation</code>. O MapServer aplica o tempo padrão quando o
+<code>TIME</code> não é enviado, mas não aplica o nível padrão. Por isso
+o mapfile também traz um grupo com <strong>uma camada por nível</strong>
+(<code>..._850</code>, <code>..._200</code>), só com a dimensão de
+tempo, para clientes que não enviam <code>ELEVATION</code>, como o QGIS.
+No MapServer 8, o <code>mapserver.conf</code> precisa liberar o caminho
+do mapfile (<code>MS_MAP_PATTERN</code>).</p>
+<p><strong>GeoServer.</strong> Rode o script na máquina do GeoServer (ou
+numa pasta que ele enxergue):</p>
+<div class="sourceCode" id="cb33"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="va">GEOSERVER</span><span class="op">=</span>http://localhost:8080/geoserver <span class="va">USUARIO</span><span class="op">=</span>admin <span class="va">SENHA</span><span class="op">=</span>... <span class="ex">./publicar_geoserver.sh</span></span></code></pre></div>
+<p>O script cria o workspace <code>sismom</code> (mude com
+<code>WORKSPACE=...</code>), publica a pasta <code>imagens/</code> como
+ImageMosaic, liga as dimensões de tempo e nível e aplica o estilo SLD. O
+índice do mosaico é gravado em GeoPackage, porque o índice padrão em
+shapefile guarda só a data, sem a hora, e juntaria os horários do mesmo
+dia. O nível padrão é o mais próximo da superfície: a maior pressão na
+atmosfera e a menor profundidade no oceano. Recomenda-se iniciar o
+GeoServer com <code>-Duser.timezone=GMT</code>.</p>
+<pre class="text"><code>http://SEU_GEOSERVER/geoserver/sismom/wms?SERVICE=WMS&amp;REQUEST=GetMap
+    &amp;LAYERS=sismom:besm_atmos_ta_day_2026121500&amp;TIME=2026-12-17T00:00:00Z&amp;ELEVATION=200&amp;...</code></pre>
+<h2 data-number="8.7" id="metadados-xml-iso-19139"><span class="header-section-number">8.7</span> Metadados XML (ISO 19139)</h2>
+<p>O formato <code>xml</code>, e a pasta <code>metadados/</code> do
+pacote <code>wms</code>, trazem um arquivo ISO 19115/19139 por imagem,
+que pode ser importado em catálogos como o GeoNetwork. Cada arquivo
+descreve o título (variável, tempo e nível), um resumo com o modelo, o
+experimento e o membro, a instituição e o contato do arquivo original, a
+licença e as palavras-chave. Também descreve o CRS (EPSG:4326), a grade
+(colunas, linhas e resolução), a extensão geográfica, o instante de
+tempo, o nível vertical, o mínimo e o máximo da imagem e o endereço do
+arquivo de origem no servidor.</p>
+<h2 data-number="8.8" id="detalhes-e-limitações"><span class="header-section-number">8.8</span> Detalhes e limitações</h2>
+<ul>
+<li><strong>Grade regular nos rasters:</strong> GeoTIFF e ASCII Grid
+exigem espaçamento constante. Quando a latitude não é uniforme, como na
+grade gaussiana do BESM atmosfera em áreas grandes ou na grade do oceano
+global, o script interpola linearmente só na latitude e avisa. Os
+formatos <code>nc</code>, <code>grads</code>, <code>bin</code>,
+<code>csv</code> e <code>geojson</code> mantêm a grade original.</li>
+<li><strong>Longitude:</strong> nos formatos GIS, grades em 0..360 são
+convertidas para −180..180.</li>
+<li><strong>Orientação:</strong> GeoTIFF e ASCII Grid são gravados com o
+norte em cima (padrão GIS). O GrADS e o binário bruto usam a ordem sul
+para norte.</li>
+<li><strong>Pontos isolados</strong> (<code>--point</code>): use
+<code>csv</code> ou <code>geojson</code>. Um raster de 1 × 1 pixel não
+tem resolução definida.</li>
+<li><strong>GeoTIFF, COG, XML e WMS</strong> requerem
+<code>pip install rasterio</code>. Sem ele, use <code>asc</code>, que
+não tem dependências extras.</li>
+<li><strong>Imagens por tempo e nível:</strong> <code>tif</code>,
+<code>cog</code>, <code>asc</code>, <code>xml</code> e <code>wms</code>
+sempre geram um arquivo por combinação de tempo e nível. Um pedido de 31
+dias × 2 níveis gera 62 imagens. Use <code>--step</code> e
+<code>--levels</code> para controlar a quantidade.</li>
+</ul>
+<h2 data-number="8.9" id="validação"><span class="header-section-number">8.9</span> Validação</h2>
+<p>As conversões foram conferidas com ferramentas independentes em
+recortes das quatro fontes. O conteúdo do <code>txt</code> e dos
+<code>.asc</code> (lidos pelo GDAL, com os metadados do
+<code>.aux.xml</code>) também foi comparado com o NetCDF. O CDO
+(<code>cdo import_binary</code>) leu cada <code>.ctl</code> +
+<code>.bin</code> e reproduziu os valores, as coordenadas e os tempos do
+NetCDF. O rasterio/GDAL leu os GeoTIFF com CRS, extensão e valores
+corretos, e cada imagem <code>tif</code>/<code>cog</code> é idêntica,
+valor a valor, ao tempo e nível correspondentes do NetCDF. O
+<code>gdalinfo</code> confirma <code>LAYOUT=COG</code> nos COGs. Os XML
+passaram na validação contra o XSD oficial da ISO 19139 (versão
+2007-04-17). O pacote <code>wms</code> foi publicado no
+<strong>MapServer 8.0.1</strong> e no <strong>GeoServer 2.26.2</strong>.
+Nos dois, <code>GetCapabilities</code> anuncia as dimensões
+<code>time</code> e <code>elevation</code>. No GeoServer, o
+<code>GetCoverage</code> (WCS) de cada tempo e nível devolveu exatamente
+os valores da imagem original. No MapServer, o <code>GetMap</code> com
+<code>TIME</code>/<code>ELEVATION</code> e as camadas por nível
+devolveram as imagens esperadas. O binário bruto e o CSV também foram
+comparados valor a valor com o NetCDF.</p>
+<h1 data-number="9" id="roteiro-de-exemplos-de-extração-e-conversão"><span class="header-section-number">9</span> Roteiro de exemplos de extração e
+conversão</h1>
+<p>Os comandos abaixo também estão prontos para rodar em
+<code>exemplos.sh</code> (Linux e macOS) e <code>exemplos.bat</code>
+(Windows). Todos usam a rodada <code>2026121500</code> e gravam em
+<code>saida/</code>. Eles foram executados em 18/12/2026; o tempo
+indicado inclui a leitura do servidor com o cache vazio.</p>
+<div class="dica">
+<p>Para rodar só um exemplo, copie a linha correspondente. No Windows,
+use <code>python</code> no lugar de <code>python3</code>.</p>
+</div>
+<h2 data-number="9.1" id="extração"><span class="header-section-number">9.1</span> Extração</h2>
+<h3 data-number="9.1.1" id="eta-temperatura-a-2-m-na-região-de-sp-24-h-horárias-netcdf"><span class="header-section-number">9.1.1</span> Eta: temperatura a 2 m na
+região de SP, 24 h horárias (NetCDF)</h3>
+<p>Caixa lon/lat e período em UTC. Sem -f, a saída é NetCDF.</p>
+<div class="sourceCode" id="cb35"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-16T00 <span class="at">-o</span> saida/eta</span></code></pre></div>
+<p>Gera (6 s):</p>
+<pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc</code></pre>
+<h3 data-number="9.1.2" id="eta-chuva-horária-num-ponto-cidade-de-são-paulo-3-dias-csv"><span class="header-section-number">9.1.2</span> Eta: chuva horária num ponto
+(cidade de São Paulo), 3 dias (CSV)</h3>
+<p>–point pega o ponto de grade mais próximo; a extensão .csv do -o já
+escolhe o formato.</p>
+<div class="sourceCode" id="cb37"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr <span class="at">--point</span> <span class="at">-46.63</span> <span class="at">-23.55</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-18 <span class="at">-o</span> saida/eta/chuva_sp.csv</span></code></pre></div>
+<p>Gera (8 s):</p>
+<pre class="text"><code>chuva_sp.csv</code></pre>
+<h3 data-number="9.1.3" id="eta-vento-e-temperatura-em-850-e-500-hpa-na-região-sul-de-6-em-6-h-3-variáveis-em-paralelo"><span class="header-section-number">9.1.3</span> Eta: vento e temperatura em
+850 e 500 hPa na Região Sul, de 6 em 6 h (3 variáveis em paralelo)</h3>
+<p>Variáveis 3D (tabela 6hrPlevPt) com –levels. As três são baixadas ao
+mesmo tempo.</p>
+<div class="sourceCode" id="cb39"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> ua va ta <span class="at">--levels</span> 850 500 <span class="at">--bbox</span> <span class="at">-58</span> <span class="at">-34</span> <span class="at">-48</span> <span class="at">-22</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-17 <span class="at">-o</span> saida/eta</span></code></pre></div>
+<p>Gera (16 s):</p>
+<pre class="text"><code>eta_va_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121700.nc
+eta_ta_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121700.nc
+eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121700.nc</code></pre>
+<h3 data-number="9.1.4" id="besm-atmosfera-precipitação-diária-sobre-a-américa-do-sul-10-dias"><span class="header-section-number">9.1.4</span> BESM atmosfera: precipitação
+diária sobre a América do Sul, 10 dias</h3>
+<p>Tabela escolhida com var:tabela, porque pr existe em mais de uma.</p>
+<div class="sourceCode" id="cb41"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr:day <span class="at">--bbox</span> <span class="at">-82</span> <span class="at">-56</span> <span class="at">-34</span> 13 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-25 <span class="at">-o</span> saida/besm</span></code></pre></div>
+<p>Gera (5 s):</p>
+<pre class="text"><code>besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc</code></pre>
+<h3 data-number="9.1.5" id="besm-oceano-temperatura-do-mar-de-0-a-100-m-no-atlântico-sul-5-dias"><span class="header-section-number">9.1.5</span> BESM oceano: temperatura do
+mar de 0 a 100 m no Atlântico Sul, 5 dias</h3>
+<p>–level-range pega todos os níveis de profundidade no intervalo.</p>
+<div class="sourceCode" id="cb43"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">-v</span> thetao <span class="at">--level-range</span> 0 100 <span class="at">--bbox</span> <span class="at">-50</span> <span class="at">-35</span> <span class="at">-20</span> <span class="at">-5</span> <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-20 <span class="at">-o</span> saida/besm</span></code></pre></div>
+<p>Gera (6 s):</p>
+<pre class="text"><code>besm-ocean_thetao_Oday_2026121500_lat-35_-5_lon-50_-20_2026121612-2026121912.nc</code></pre>
+<h3 data-number="9.1.6" id="besm-oceano-tsm-no-pacífico-equatorial-caixa-que-cruza-a-linha-de-data"><span class="header-section-number">9.1.6</span> BESM oceano: TSM no Pacífico
+equatorial, caixa que cruza a linha de data</h3>
+<p>Longitudes 160 a -160 (ou 160 a 200): o script junta os dois
+lados.</p>
+<div class="sourceCode" id="cb45"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">-v</span> tos <span class="at">--bbox</span> 160 <span class="at">-10</span> <span class="at">-160</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-20 <span class="at">-o</span> saida/besm</span></code></pre></div>
+<p>Gera (4 s):</p>
+<pre class="text"><code>besm-ocean_tos_Oday_2026121500_lat-10_10_lon160_-160_2026121612-2026121912.nc</code></pre>
+<h3 data-number="9.1.7" id="mom-regional-perfil-de-temperatura-de-0-a-200-m-num-ponto-ao-largo-de-salvador-12-h"><span class="header-section-number">9.1.7</span> MOM regional: perfil de
+temperatura de 0 a 200 m num ponto ao largo de Salvador, 12 h</h3>
+<p>Ponto no oceano; um ponto em terra daria só valores ausentes (o
+script avisa).</p>
+<div class="sourceCode" id="cb47"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> mom-regional <span class="at">-r</span> 2026121500 <span class="at">-v</span> thetao <span class="at">--point</span> <span class="at">-37.5</span> <span class="at">-13.5</span> <span class="at">--level-range</span> 0 200 <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T12 <span class="at">--step</span> 6 <span class="at">-o</span> saida/mom/perfil_salvador.csv</span></code></pre></div>
+<p>Gera (7 s):</p>
+<pre class="text"><code>perfil_salvador.csv</code></pre>
+<h3 data-number="9.1.8" id="campo-fixo-orografia-do-eta-na-região-de-sp-geotiff"><span class="header-section-number">9.1.8</span> Campo fixo: orografia do Eta
+na região de SP (GeoTIFF)</h3>
+<p>Campos fx não têm tempo, então não precisam de –start/–end.</p>
+<div class="sourceCode" id="cb49"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> orog:fx <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">-o</span> saida/eta/orografia_sp.tif</span></code></pre></div>
+<p>Gera (3 s):</p>
+<pre class="text"><code>orografia_sp_fixo.tif</code></pre>
+<h3 data-number="9.1.9" id="estimar-antes-de-baixar-um-mês-inteiro-de-umidade-específica-3d"><span class="header-section-number">9.1.9</span> Estimar antes de baixar: um
+mês inteiro de umidade específica 3D</h3>
+<p>–dry-run só mostra o volume que seria lido do servidor.</p>
+<div class="sourceCode" id="cb51"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> hus <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--dry-run</span></span></code></pre></div>
+<p>Mostra (31 s):</p>
+<pre class="text"><code>recorte {&#39;time&#39;: 121, &#39;lev&#39;: 22, &#39;lat&#39;: 40, &#39;lon&#39;: 40}: 13,016 MB a ler do servidor</code></pre>
+<h2 data-number="9.2" id="conversão-no-próprio-recorte--f"><span class="header-section-number">9.2</span> Conversão no próprio recorte
+(-f)</h2>
+<h3 data-number="9.2.1" id="grads-temperatura-a-2-m-de-3-em-3-h"><span class="header-section-number">9.2.1</span> GrADS: temperatura a 2 m, de
+3 em 3 h</h3>
+<p>Gera .ctl + .bin; abre no GrADS (open arquivo.ctl) e no CDO (cdo -f
+nc import_binary arquivo.ctl saida.nc).</p>
+<div class="sourceCode" id="cb53"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-16 <span class="at">--step</span> 3 <span class="at">-f</span> grads <span class="at">-o</span> saida/grads</span></code></pre></div>
+<p>Gera (5 s):</p>
+<pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.ctl
+eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.bin</code></pre>
+<h3 data-number="9.2.2" id="geotiff-e-cog-para-qgis-ou-webgis-um-arquivo-por-horário"><span class="header-section-number">9.2.2</span> GeoTIFF e COG para QGIS ou
+WebGIS: um arquivo por horário</h3>
+<p>tif e cog geram uma imagem por tempo (e por nível).</p>
+<div class="sourceCode" id="cb55"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T06 <span class="at">--step</span> 3 <span class="at">-f</span> tif cog <span class="at">-o</span> saida/gis</span></code></pre></div>
+<p>Gera (4 s):</p>
+<pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121506_2026121500.tif
+eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121506_2026121503.tif
+eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121506_2026121506.tif
+... e mais 3 arquivo(s)</code></pre>
+<h3 data-number="9.2.3" id="ascii-grid-metadados-iso-19139-temperatura-em-850-e-200-hpa-2-dias"><span class="header-section-number">9.2.3</span> ASCII Grid + metadados ISO
+19139: temperatura em 850 e 200 hPa, 2 dias</h3>
+<p>Um .asc (com .prj e .aux.xml) e um .xml por tempo e nível.</p>
+<div class="sourceCode" id="cb57"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb57-1"><a href="#cb57-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> ta:day <span class="at">--levels</span> 850 200 <span class="at">--bbox</span> <span class="at">-80</span> <span class="at">-40</span> <span class="at">-30</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-17 <span class="at">-f</span> asc xml <span class="at">-o</span> saida/gis</span></code></pre></div>
+<p>Gera (2 s):</p>
+<pre class="text"><code>besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121700_2026121600_850.asc
+besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121700_2026121600_850.prj
+besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121700_2026121600_850.asc.aux.xml
+... e mais 13 arquivo(s)</code></pre>
+<h3 data-number="9.2.4" id="ascii-com-cabeçalho-completo-da-grade-e-csv"><span class="header-section-number">9.2.4</span> ASCII com cabeçalho completo
+da grade e CSV</h3>
+<p>txt: um bloco por tempo, com a grade descrita no cabeçalho; csv:
+tabela longa com a grade em linhas ‘#’.</p>
+<div class="sourceCode" id="cb59"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr <span class="at">--bbox</span> <span class="at">-47</span> <span class="at">-24</span> <span class="at">-46</span> <span class="at">-23</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T05 <span class="at">-f</span> txt csv <span class="at">-o</span> saida/texto</span></code></pre></div>
+<p>Gera (3 s):</p>
+<pre class="text"><code>eta_pr_1hr_2026121500_lat-24_-23_lon-47_-46_2026121500-2026121505.txt
+eta_pr_1hr_2026121500_lat-24_-23_lon-47_-46_2026121500-2026121505.csv</code></pre>
+<h3 data-number="9.2.5" id="geojson-para-mapas-web-leaflet-openlayers-tsm-ao-largo-de-salvador"><span class="header-section-number">9.2.5</span> GeoJSON para mapas web
+(Leaflet, OpenLayers): TSM ao largo de Salvador</h3>
+<p>Cada ponto de grade vira um Feature com um valor por tempo nas
+propriedades.</p>
+<div class="sourceCode" id="cb61"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> mom-regional <span class="at">-r</span> 2026121500 <span class="at">-v</span> tos <span class="at">--bbox</span> <span class="at">-38.5</span> <span class="at">-13.5</span> <span class="at">-38.0</span> <span class="at">-13.0</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T06 <span class="at">--step</span> 3 <span class="at">-f</span> geojson <span class="at">-o</span> saida/web</span></code></pre></div>
+<p>Gera (4 s):</p>
+<pre class="text"><code>mom-regional_tos_Ohr_2026121500_lat-13.5_-13_lon-38.5_-38_2026121500-2026121503.geojson</code></pre>
+<h3 data-number="9.2.6" id="binário-bruto-float32-json-para-fortrancpython"><span class="header-section-number">9.2.6</span> Binário bruto float32 + JSON,
+para Fortran/C/Python</h3>
+<p>_raw.bin na ordem (tempo, lat, lon) e um _raw.json com dimensões,
+coordenadas e undef.</p>
+<div class="sourceCode" id="cb63"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> ps <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T03 <span class="at">-f</span> bin <span class="at">--undef</span> <span class="at">-999</span> <span class="at">-o</span> saida/bin</span></code></pre></div>
+<p>Gera (3 s):</p>
+<pre class="text"><code>eta_ps_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_raw.bin
+eta_ps_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_raw.json</code></pre>
+<h3 data-number="9.2.7" id="pacote-wms-mapservergeoserver-com-tempo-e-nível"><span class="header-section-number">9.2.7</span> Pacote WMS
+(MapServer/GeoServer) com tempo e nível</h3>
+<p>Pasta _wms/ com COGs, XML, mapfile, configuração do GeoServer e
+publicar_geoserver.sh.</p>
+<div class="sourceCode" id="cb65"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> ta:day <span class="at">--levels</span> 850 200 <span class="at">--bbox</span> <span class="at">-80</span> <span class="at">-40</span> <span class="at">-30</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-18 <span class="at">-f</span> wms <span class="at">-o</span> saida/wms</span></code></pre></div>
+<p>Gera (3 s):</p>
+<pre class="text"><code>besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121800_wms/
+LEIAME.txt
+besm_atmos_ta_day_2026121500.map
+... e mais 1 arquivo(s)</code></pre>
+<h3 data-number="9.2.8" id="vários-formatos-de-uma-vez-mantendo-o-netcdf"><span class="header-section-number">9.2.8</span> Vários formatos de uma vez,
+mantendo o NetCDF</h3>
+<p>Com nc na lista, o NetCDF também fica na pasta.</p>
+<div class="sourceCode" id="cb67"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas pr <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T02 <span class="at">-f</span> nc grads csv <span class="at">-o</span> saida/varios</span></code></pre></div>
+<p>Gera (3 s):</p>
+<pre class="text"><code>eta_pr_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121502.nc
+eta_pr_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121502.ctl
+eta_pr_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121502.bin
+... e mais 5 arquivo(s)</code></pre>
+<h2 data-number="9.3" id="conversão-de-netcdf-existentes-sismom_convert.py"><span class="header-section-number">9.3</span> Conversão de NetCDF existentes
+(<code>sismom_convert.py</code>)</h2>
+<h3 data-number="9.3.1" id="converter-um-netcdf-que-já-existe-para-cog-e-xml"><span class="header-section-number">9.3.1</span> Converter um NetCDF que já
+existe para COG e XML</h3>
+<p>sismom_convert.py aceita qualquer NetCDF CF em grade lat/lon,
+inclusive recortes antigos.</p>
+<div class="sourceCode" id="cb69"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_convert.py saida/eta/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc <span class="at">--to</span> cog xml <span class="at">-o</span> saida/convertidos</span></code></pre></div>
+<p>Gera (1 s):</p>
+<pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600_2026121500_cog.tif
+eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600_2026121501_cog.tif
+eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600_2026121502_cog.tif
+... e mais 47 arquivo(s)</code></pre>
+<h3 data-number="9.3.2" id="converter-vários-netcdf-para-grads-com-outro-undef"><span class="header-section-number">9.3.2</span> Converter vários NetCDF para
+GrADS, com outro undef</h3>
+<p>Aceita vários arquivos (curinga no Linux).</p>
+<div class="sourceCode" id="cb71"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> sismom_convert.py saida/besm/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc <span class="at">--to</span> grads <span class="at">--undef</span><span class="op">=</span>-9.99e8 <span class="at">-o</span> saida/convertidos</span></code></pre></div>
+<p>Gera (0 s):</p>
+<pre class="text"><code>besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.ctl
+besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.bin</code></pre>
+<h1 data-number="10" id="usando-o-resultado-em-python"><span class="header-section-number">10</span> Usando o resultado em
+Python</h1>
+<div class="sourceCode" id="cb73"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb73-1"><a href="#cb73-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> xarray <span class="im">as</span> xr</span>
+<span id="cb73-2"><a href="#cb73-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb73-3"><a href="#cb73-3" aria-hidden="true" tabindex="-1"></a>ds <span class="op">=</span> xr.open_dataset(<span class="st">&quot;saida/tos_salvador.nc&quot;</span>)</span>
+<span id="cb73-4"><a href="#cb73-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ds)</span></code></pre></div>
+<pre class="text"><code>&lt;xarray.Dataset&gt; Size: 688B
+Dimensions:    (time: 24, bnds: 2, yh: 1, xh: 1)
+Coordinates:
+  * time       (time) datetime64[ns] 2026-12-15T00:30:00 ... 2026-12-15T23:30:00
+  * yh         (yh) float64 -13.0
+  * xh         (xh) float64 -38.49
+Data variables:
+    time_bnds  (time, bnds) datetime64[ns] ...
+    tos        (time, yh, xh) float32 ...
+Attributes: (12/29)
+    ...
+    history:     2026-12-17T18:32:00Z: recorte gerado por sismom_subset.py ...
+    source_url:  https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/...</code></pre>
+<p>Exemplos rápidos de análise:</p>
+<div class="sourceCode" id="cb75"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb75-1"><a href="#cb75-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Série temporal no ponto</span></span>
+<span id="cb75-2"><a href="#cb75-2" aria-hidden="true" tabindex="-1"></a>ds.tos.squeeze().to_series().plot(title<span class="op">=</span><span class="st">&quot;TSM (°C)&quot;</span>)</span>
+<span id="cb75-3"><a href="#cb75-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb75-4"><a href="#cb75-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Média no tempo de um recorte espacial, em mapa</span></span>
+<span id="cb75-5"><a href="#cb75-5" aria-hidden="true" tabindex="-1"></a>t2m <span class="op">=</span> xr.open_dataset(<span class="st">&quot;saida/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc&quot;</span>)</span>
+<span id="cb75-6"><a href="#cb75-6" aria-hidden="true" tabindex="-1"></a>(t2m.tas <span class="op">-</span> <span class="fl">273.15</span>).mean(<span class="st">&quot;time&quot;</span>).plot(cmap<span class="op">=</span><span class="st">&quot;RdYlBu_r&quot;</span>)</span>
+<span id="cb75-7"><a href="#cb75-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb75-8"><a href="#cb75-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Exportar para CSV</span></span>
+<span id="cb75-9"><a href="#cb75-9" aria-hidden="true" tabindex="-1"></a>ds.tos.squeeze().to_dataframe().to_csv(<span class="st">&quot;tos_salvador.csv&quot;</span>)</span></code></pre></div>
+<p>Os atributos globais <code>history</code> e <code>source_url</code>
+registram quando o recorte foi feito e de qual arquivo ele veio.</p>
+<h1 data-number="11" id="uso-como-biblioteca"><span class="header-section-number">11</span> Uso como biblioteca</h1>
+<p>As funções do script podem ser importadas em outros programas:</p>
+<div class="sourceCode" id="cb76"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sismom_subset <span class="im">import</span> load_sources, parse_run, pick_files, load_meta, <span class="op">\</span></span>
+<span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a>    build_selection, write_subset, Query, parse_time</span>
+<span id="cb76-3"><a href="#cb76-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb76-4"><a href="#cb76-4" aria-hidden="true" tabindex="-1"></a>src <span class="op">=</span> load_sources(<span class="st">&quot;sources.yaml&quot;</span>)[<span class="st">&quot;eta&quot;</span>]</span>
+<span id="cb76-5"><a href="#cb76-5" aria-hidden="true" tabindex="-1"></a>run <span class="op">=</span> parse_run(<span class="st">&quot;latest&quot;</span>, src)</span>
+<span id="cb76-6"><a href="#cb76-6" aria-hidden="true" tabindex="-1"></a>fe <span class="op">=</span> pick_files(src, run, <span class="st">&quot;tas&quot;</span>, <span class="va">None</span>)[<span class="dv">0</span>]</span>
+<span id="cb76-7"><a href="#cb76-7" aria-hidden="true" tabindex="-1"></a>meta <span class="op">=</span> load_meta(fe.url, <span class="st">&quot;tas&quot;</span>)</span>
+<span id="cb76-8"><a href="#cb76-8" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> Query(lat_min<span class="op">=-</span><span class="dv">25</span>, lat_max<span class="op">=-</span><span class="dv">21</span>, lon_min<span class="op">=-</span><span class="dv">48</span>, lon_max<span class="op">=-</span><span class="dv">44</span>,</span>
+<span id="cb76-9"><a href="#cb76-9" aria-hidden="true" tabindex="-1"></a>          start<span class="op">=</span>parse_time(<span class="st">&quot;2026-12-15&quot;</span>), end<span class="op">=</span>parse_time(<span class="st">&quot;2026-12-16&quot;</span>))</span>
+<span id="cb76-10"><a href="#cb76-10" aria-hidden="true" tabindex="-1"></a>sel, new_lon <span class="op">=</span> build_selection(meta, q)</span>
+<span id="cb76-11"><a href="#cb76-11" aria-hidden="true" tabindex="-1"></a>write_subset([(meta, sel, new_lon)], <span class="st">&quot;tas_sp.nc&quot;</span>)</span></code></pre></div>
+<h1 data-number="12" id="cadastrando-fontes-no-sources.yaml"><span class="header-section-number">12</span> Cadastrando fontes no
+<code>sources.yaml</code></h1>
+<p>O arquivo tem duas seções. Em <code>defaults</code> ficam os valores
+comuns a todas as fontes, e em <code>sources</code> fica cada fonte. Os
+campos de uma fonte substituem os de <code>defaults</code>.</p>
+<div class="sourceCode" id="cb77"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb77-1"><a href="#cb77-1" aria-hidden="true" tabindex="-1"></a><span class="fu">defaults</span><span class="kw">:</span></span>
+<span id="cb77-2"><a href="#cb77-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
+<span id="cb77-3"><a href="#cb77-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
+<span id="cb77-4"><a href="#cb77-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
+<span id="cb77-5"><a href="#cb77-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;.+)_(?P&lt;table&gt;[^_]+)_(?P&lt;source_id&gt;[^_]+)_...\.nc$&#39;</span></span>
+<span id="cb77-6"><a href="#cb77-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb77-7"><a href="#cb77-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb77-8"><a href="#cb77-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">eta</span><span class="kw">:</span></span>
+<span id="cb77-9"><a href="#cb77-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Eta 4.4.1 regional, atmosfera, 10 km</span></span>
+<span id="cb77-10"><a href="#cb77-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/eta/&#39;</span></span></code></pre></div>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Campo</th>
+<th>Obrigatório</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>path</code></td>
+<td>sim</td>
+<td>pasta dos arquivos de uma rodada, relativa a <code>base_url</code>.
+Aceita <code>{run}</code>, <code>{yyyy}</code>, <code>{mm}</code>,
+<code>{dd}</code> e <code>{hh}</code></td>
+</tr>
+<tr class="even">
+<td><code>base_url</code></td>
+<td>sim (pode vir de <code>defaults</code>)</td>
+<td>raiz HTTP(S) dos dados</td>
+</tr>
+<tr class="odd">
+<td><code>filename_regex</code></td>
+<td>sim (pode vir de <code>defaults</code>)</td>
+<td>expressão regular do nome dos arquivos. Precisa dos grupos
+<code>variable</code> e <code>table</code>; o grupo <code>period</code>
+é opcional</td>
+</tr>
+<tr class="even">
+<td><code>runs_url</code></td>
+<td>não</td>
+<td>página onde as rodadas são listadas (padrão:
+<code>base_url</code>)</td>
+</tr>
+<tr class="odd">
+<td><code>run_regex</code></td>
+<td>não</td>
+<td>formato do nome das pastas de rodada (padrão:
+<code>\d{10}</code>)</td>
+</tr>
+<tr class="even">
+<td><code>description</code></td>
+<td>não</td>
+<td>texto exibido em <code>--list-sources</code> e no modo
+interativo</td>
+</tr>
+</tbody>
+</table>
+<h2 data-number="12.1" id="exemplo-nova-fonte-no-mesmo-servidor"><span class="header-section-number">12.1</span> Exemplo: nova fonte no mesmo
+servidor</h2>
+<p>Se o SisMOM publicar outro modelo em
+<code>{run}/regional/wrf/</code>, basta acrescentar:</p>
+<div class="sourceCode" id="cb78"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb78-1"><a href="#cb78-1" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">wrf</span><span class="kw">:</span></span>
+<span id="cb78-2"><a href="#cb78-2" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> WRF regional (exemplo)</span></span>
+<span id="cb78-3"><a href="#cb78-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/wrf/&#39;</span></span></code></pre></div>
+<h2 data-number="12.2" id="exemplo-fonte-em-outro-servidor-com-outro-padrão-de-nomes"><span class="header-section-number">12.2</span> Exemplo: fonte em outro
+servidor, com outro padrão de nomes</h2>
+<div class="sourceCode" id="cb79"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb79-1"><a href="#cb79-1" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">meu-modelo</span><span class="kw">:</span></span>
+<span id="cb79-2"><a href="#cb79-2" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Saídas do modelo X (pastas por ano/mês)</span></span>
+<span id="cb79-3"><a href="#cb79-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/</span></span>
+<span id="cb79-4"><a href="#cb79-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/2026/12/</span></span>
+<span id="cb79-5"><a href="#cb79-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
+<span id="cb79-6"><a href="#cb79-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{yyyy}/{mm}/{run}/&#39;</span></span>
+<span id="cb79-7"><a href="#cb79-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;[a-z0-9]+)_(?P&lt;table&gt;[a-z0-9]+)\.nc$&#39;</span></span></code></pre></div>
+<p>O servidor precisa publicar uma listagem de diretório em HTML (como a
+do Apache) e aceitar requisições HTTP Range. Os arquivos precisam ser
+NetCDF4/HDF5.</p>
+<h2 data-number="12.3" id="vários-arquivos-por-variável"><span class="header-section-number">12.3</span> Vários arquivos por
+variável</h2>
+<p>Se <code>filename_regex</code> tiver o grupo <code>period</code> (por
+exemplo <code>20261215-20261231</code>) e uma variável estiver dividida
+em vários arquivos, o script usa só os arquivos que cobrem o período
+pedido e <strong>junta todos no eixo do tempo</strong> num único
+NetCDF.</p>
+<h1 data-number="13" id="referência-de-opções"><span class="header-section-number">13</span> Referência de opções</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Opção</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--sources ARQ</code></td>
+<td>arquivo YAML de fontes (padrão: <code>sources.yaml</code> ao lado do
+script)</td>
+</tr>
+<tr class="even">
+<td><code>-s</code>, <code>--source</code></td>
+<td>fonte cadastrada</td>
+</tr>
+<tr class="odd">
+<td><code>-r</code>, <code>--run</code></td>
+<td>rodada: <code>AAAAMMDDHH</code>, <code>AAAAMMDD</code>,
+<code>AAAA-MM-DD</code> ou <code>latest</code> (padrão)</td>
+</tr>
+<tr class="even">
+<td><code>-v</code>, <code>--var</code></td>
+<td>uma ou mais variáveis, opcionalmente no formato
+<code>var:tabela</code></td>
+</tr>
+<tr class="odd">
+<td><code>--table</code></td>
+<td>tabela padrão para todas as variáveis</td>
+</tr>
+<tr class="even">
+<td><code>--bbox</code></td>
+<td><code>LON_MIN LAT_MIN LON_MAX LAT_MAX</code></td>
+</tr>
+<tr class="odd">
+<td><code>--lat</code>, <code>--lon</code></td>
+<td>limites <code>MIN MAX</code> separados</td>
+</tr>
+<tr class="even">
+<td><code>--point</code></td>
+<td><code>LON LAT</code>, ponto de grade mais próximo</td>
+</tr>
+<tr class="odd">
+<td><code>--start</code>, <code>--end</code></td>
+<td>período em UTC, inclusivo</td>
+</tr>
+<tr class="even">
+<td><code>--step</code></td>
+<td>1 a cada N passos de tempo</td>
+</tr>
+<tr class="odd">
+<td><code>--levels</code></td>
+<td>níveis exatos</td>
+</tr>
+<tr class="even">
+<td><code>--level-range</code></td>
+<td>intervalo de níveis <code>MIN MAX</code></td>
+</tr>
+<tr class="odd">
+<td><code>-o</code>, <code>--output</code></td>
+<td>pasta de saída, ou nome do arquivo quando há uma variável (a
+extensão escolhe o formato se <code>-f</code> não for dado)</td>
+</tr>
+<tr class="even">
+<td><code>-f</code>, <code>--format</code></td>
+<td>formatos de saída: <code>nc</code> (padrão), <code>grads</code>,
+<code>bin</code>, <code>tif</code>, <code>cog</code>, <code>asc</code>,
+<code>txt</code>, <code>csv</code>, <code>geojson</code>,
+<code>xml</code>, <code>wms</code></td>
+</tr>
+<tr class="odd">
+<td><code>--undef</code></td>
+<td>valor de dado ausente nos formatos convertidos</td>
+</tr>
+<tr class="even">
+<td><code>--csv-sem-cabecalho</code></td>
+<td>CSV só com a linha de colunas, sem as linhas <code>#</code> da
+grade</td>
+</tr>
+<tr class="odd">
+<td><code>--max-gb</code></td>
+<td>volume máximo lido do servidor por variável (padrão 3;
+<code>0</code> = sem limite)</td>
+</tr>
+<tr class="even">
+<td><code>--concurrency</code></td>
+<td>requisições HTTP simultâneas (padrão 16; divididas entre as
+variáveis em paralelo)</td>
+</tr>
+<tr class="odd">
+<td><code>-j</code>, <code>--jobs</code></td>
+<td>quantas variáveis processar em paralelo (padrão 4)</td>
+</tr>
+<tr class="even">
+<td><code>--no-cache</code></td>
+<td>não usa nem grava o cache local</td>
+</tr>
+<tr class="odd">
+<td><code>--refresh-cache</code></td>
+<td>ignora o cache desta vez e o regrava com o que vier do servidor</td>
+</tr>
+<tr class="even">
+<td><code>--clear-cache</code></td>
+<td>apaga o cache local e sai</td>
+</tr>
+<tr class="odd">
+<td><code>--complevel</code></td>
+<td>compressão da saída, 0 a 9 (padrão 4)</td>
+</tr>
+<tr class="even">
+<td><code>--list-sources</code></td>
+<td>lista as fontes e sai</td>
+</tr>
+<tr class="odd">
+<td><code>--list-runs</code></td>
+<td>lista as rodadas da fonte e sai</td>
+</tr>
+<tr class="even">
+<td><code>--list-vars</code></td>
+<td>lista as variáveis da rodada e sai</td>
+</tr>
+<tr class="odd">
+<td><code>-l</code>, <code>--long-names</code></td>
+<td>com <code>--list-vars</code>, mostra o nome longo e a unidade no
+lugar do nome do arquivo</td>
+</tr>
+<tr class="even">
+<td><code>--short-names</code></td>
+<td>no modo interativo, lista só <code>var:tabela</code>, sem os nomes
+longos</td>
+</tr>
+<tr class="odd">
+<td><code>--info</code></td>
+<td>mostra os metadados da variável e sai</td>
+</tr>
+<tr class="even">
+<td><code>--list-levels</code></td>
+<td>lista os níveis verticais de todos os arquivos da rodada e sai</td>
+</tr>
+<tr class="odd">
+<td><code>--dry-run</code></td>
+<td>só estima o volume a ler</td>
+</tr>
+<tr class="even">
+<td><code>-i</code>, <code>--interactive</code></td>
+<td>modo interativo</td>
+</tr>
+<tr class="odd">
+<td><code>-q</code>, <code>--quiet</code></td>
+<td>silencioso (só imprime o caminho dos arquivos gerados)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Código de saída:</strong> o script termina com <code>0</code>
+quando tudo deu certo e com <code>1</code> quando houve erro em alguma
+variável, o que facilita o uso em scripts e no cron.</p>
+<h1 data-number="14" id="desempenho-e-boas-práticas"><span class="header-section-number">14</span> Desempenho e boas práticas</h1>
+<p>Nos arquivos do SisMOM, cada bloco comprimido (<em>chunk</em>) guarda
+<strong>um passo de tempo (e um nível) do domínio inteiro</strong>. Por
+isso:</p>
+<ul>
+<li><strong>o custo depende do número de tempos e níveis</strong>, não
+do tamanho da área. Recortar 1 ponto ou o Brasil inteiro custa
+praticamente o mesmo;</li>
+<li>cada passo de tempo do Eta ocupa uns 4 MB no servidor. Um mês
+inteiro de uma variável horária dá uns 2,9 GB;</li>
+<li>as variáveis 3D (<code>6hrPlevPt</code>) multiplicam isso pelo
+número de níveis. Por exemplo, <code>hus</code> completo exige ler 13
+GB.</li>
+</ul>
+<h2 data-number="14.1" id="leituras-em-paralelo"><span class="header-section-number">14.1</span> Leituras em paralelo</h2>
+<ul>
+<li><strong>Variáveis:</strong> com várias variáveis no mesmo comando,
+até <code>-j</code> (padrão 4) são processadas ao mesmo tempo. Enquanto
+uma baixa blocos, outra lê metadados, descomprime ou converte. As
+<code>--concurrency</code> conexões são divididas entre elas para não
+sobrecarregar o servidor.</li>
+<li><strong>Blocos:</strong> cada variável baixa os blocos em lotes de
+64 requisições HTTP Range simultâneas. O lote seguinte já é baixado
+enquanto o atual é descomprimido (em várias threads) e gravado.</li>
+<li><strong>Falhas de rede:</strong> o servidor às vezes derruba
+conexões (<code>Server disconnected</code>). Os trechos que falham são
+pedidos de novo até 4 vezes, com espera crescente, sem recomeçar o
+recorte.</li>
+</ul>
+<h2 data-number="14.2" id="cache-local-de-metadados"><span class="header-section-number">14.2</span> Cache local de metadados</h2>
+<p>Na primeira vez que um arquivo é usado, o script guarda em disco a
+listagem da rodada, os metadados da variável (coordenadas, tempos,
+atributos e variáveis auxiliares), a posição dos blocos já consultados e
+os nomes longos de <code>--list-vars -l</code>. Nas vezes seguintes,
+isso vem do cache.</p>
+<ul>
+<li><strong>Onde:</strong> <code>~/.cache/sismom_subset</code> (ou
+<code>$XDG_CACHE_HOME/sismom_subset</code>). Para usar outra pasta, por
+exemplo uma compartilhada pela equipe, defina
+<code>SISMOM_CACHE=/caminho</code>.</li>
+<li><strong>Validade:</strong> os metadados são conferidos pelo
+<code>ETag</code> do arquivo no servidor (uma requisição
+<code>HEAD</code>), então um arquivo regravado é relido. A lista de
+rodadas vale 10 minutos e a lista de arquivos de uma rodada vale 1
+hora.</li>
+<li><strong>Controle:</strong> <code>--refresh-cache</code> relê tudo do
+servidor e regrava o cache, <code>--no-cache</code> desliga o cache e
+<code>--clear-cache</code> apaga a pasta. O cache ocupa pouco: uns 40 kB
+por arquivo usado.</li>
+</ul>
+<p><strong>Índice de blocos sob demanda.</strong> Antes, o script lia o
+índice de blocos inteiro de cada arquivo. Num arquivo como o
+<code>thetao</code> horário do MOM (75 níveis × 744 horas, cerca de 56
+mil blocos), isso exigia milhares de leituras pequenas e sequenciais, e
+o recorte parecia travado. Agora o script consulta só a posição dos
+blocos do recorte e guarda essas posições no cache.</p>
+<h2 data-number="14.3" id="antes-e-depois"><span class="header-section-number">14.3</span> Antes e depois</h2>
+<p>Medidas de 18/12/2026, no mesmo computador e na mesma rede, com a
+rodada 2026121500. Cada número vem de uma única execução, então tome
+como ordem de grandeza. “Primeira vez” é com o cache vazio. “Com cache”
+é a mesma chamada repetida.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Pedido</th>
+<th>Versão anterior</th>
+<th>Nova, primeira vez</th>
+<th>Nova, com cache</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Eta: <code>tas pr uas vas</code>, 24 h horárias, região de SP</td>
+<td>61 s ¹</td>
+<td>22 s</td>
+<td>8,5 s</td>
+</tr>
+<tr class="even">
+<td>BESM: <code>ta:day ua:day</code>, 850 e 200 hPa, rodada inteira (31
+dias)</td>
+<td>39 s</td>
+<td>12,6 s</td>
+<td>4,5 s</td>
+</tr>
+<tr class="odd">
+<td>MOM: <code>thetao</code> horário, 5 níveis (0–10 m), 2 horários</td>
+<td>481 s (8 min)</td>
+<td>7,3 s</td>
+<td>4,1 s</td>
+</tr>
+<tr class="even">
+<td><code>--list-vars -l</code> do Eta (72 arquivos)</td>
+<td>9,5 s</td>
+<td>7,6 s</td>
+<td>0,6 s</td>
+</tr>
+</tbody>
+</table>
+<p>¹ Soma de quatro chamadas, uma por variável. Com as quatro no mesmo
+comando, a versão anterior falhou nas três tentativas com
+<code>Server disconnected</code>. A nova repete os trechos que
+falham.</p>
+<p>Os recortes da versão nova são idênticos, valor a valor, aos da
+anterior.</p>
+<p>Recomendações:</p>
+<ol type="1">
+<li>Use <code>--dry-run</code> antes de pedidos grandes.</li>
+<li>Limite o período com <code>--start</code>/<code>--end</code> e use
+<code>--step</code> quando não precisar de todos os horários.</li>
+<li>Em variáveis 3D, escolha os níveis com <code>--levels</code>.</li>
+<li>Para baixar várias regiões do mesmo período, vale mais baixar uma
+vez o domínio maior e recortar localmente, porque o custo de leitura é o
+mesmo.</li>
+<li>O limite padrão de 3 GB evita downloads acidentais muito grandes.
+Ajuste com <code>--max-gb</code>.</li>
+<li>Peça várias variáveis num só comando
+(<code>--var tas pr uas vas</code>), em vez de uma chamada por variável,
+para que elas sejam baixadas em paralelo.</li>
+<li>Em scripts e no cron, mantenha o cache ligado. Para forçar a
+releitura de uma rodada que ainda estava sendo publicada, use
+<code>--refresh-cache</code>.</li>
+</ol>
+<h1 data-number="15" id="solução-de-problemas"><span class="header-section-number">15</span> Solução de problemas</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Mensagem</th>
+<th>Causa e solução</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&#39;tas&#39; existe em mais de uma tabela</code></td>
+<td>use <code>--var tas:day</code> ou <code>--table day</code></td>
+</tr>
+<tr class="even">
+<td><code>variável &#39;x&#39; não existe em ...</code></td>
+<td>confira o nome com <code>--list-vars</code>; a mensagem lista as
+disponíveis</td>
+</tr>
+<tr class="odd">
+<td><code>rodada ... não tem arquivos da fonte</code></td>
+<td>a rodada ainda não foi publicada ou não tem esse modelo; veja
+<code>--list-runs</code> ou use <code>latest</code></td>
+</tr>
+<tr class="even">
+<td><code>latitude/longitude fora do domínio</code></td>
+<td>a área pedida está fora da grade do modelo; veja os limites com
+<code>--info</code></td>
+</tr>
+<tr class="odd">
+<td><code>nível X não existe; disponíveis: ...</code></td>
+<td>use um dos níveis listados ou <code>--level-range</code></td>
+</tr>
+<tr class="even">
+<td><code>precisaria ler N GB (limite 3 GB)</code></td>
+<td>reduza o período ou os níveis, ou aumente <code>--max-gb</code></td>
+</tr>
+<tr class="odd">
+<td><code>aviso: todos os valores do recorte são ausentes</code></td>
+<td>a área ou o ponto caiu só em terra numa variável de oceano (ou o
+contrário); tente um ponto próximo</td>
+</tr>
+<tr class="even">
+<td><code>falha ao ler N bloco(s)</code></td>
+<td>o servidor derrubou as conexões mesmo depois de 4 tentativas; rode
+de novo ou reduza <code>--concurrency</code></td>
+</tr>
+<tr class="odd">
+<td>metadados ou lista de arquivos desatualizados</td>
+<td>use <code>--refresh-cache</code> (ou
+<code>--clear-cache</code>)</td>
+</tr>
+<tr class="even">
+<td><code>não é NetCDF4/HDF5</code></td>
+<td>o arquivo está em outro formato (NetCDF3, GRIB, GrADS); o script só
+lê NetCDF4</td>
+</tr>
+<tr class="odd">
+<td><code>não encontrado: https://...</code> ou erro de conexão</td>
+<td>verifique o acesso a <code>ftp.cptec.inpe.br</code> e as variáveis
+de proxy</td>
+</tr>
+</tbody>
+</table>
+<p>As rodadas antigas com outra organização, como
+<code>2026083100</code> (arquivos GrADS e pastas <code>2D/</code> e
+<code>3D/</code>), não seguem o padrão de nomes e por isso não aparecem
+em <code>--list-vars</code>.</p>
+<h1 data-number="16" id="como-funciona"><span class="header-section-number">16</span> Como funciona</h1>
+<ol type="1">
+<li><strong>Catálogo:</strong> o script lê a listagem HTML da pasta da
+rodada e identifica os arquivos pelo <code>filename_regex</code>.</li>
+<li><strong>Metadados:</strong> abre o arquivo remoto com
+<code>fsspec</code> + <code>h5py</code> e lê só o cabeçalho HDF5:
+coordenadas, atributos e tempos. Tudo vai para o cache local, validado
+pelo <code>ETag</code> do arquivo.</li>
+<li><strong>Seleção:</strong> detecta os eixos pelos atributos CF
+(<code>units</code>, <code>axis</code>, <code>standard_name</code>),
+então funciona com <code>lat</code>/<code>lon</code>,
+<code>yh</code>/<code>xh</code>/<code>xq</code>,
+<code>lev</code>/<code>z_l</code> etc. Depois calcula quais blocos
+cruzam a área, o período e os níveis pedidos e consulta na árvore B do
+HDF5 só a posição e o tamanho desses blocos, que também vão para o
+cache.</li>
+<li><strong>Leitura:</strong> baixa esses blocos em paralelo com HTTP
+Range, em lotes, repetindo os que falham. Enquanto um lote é baixado, o
+anterior é descomprimido em várias threads (deflate, shuffle,
+fletcher32). Várias variáveis rodam em paralelo.</li>
+<li><strong>Escrita:</strong> copia só a área pedida para um NetCDF4 de
+saída, lote a lote, sem carregar tudo na memória. O arquivo é gravado
+como <code>.part</code> e renomeado no fim, então um arquivo
+<code>.nc</code> na pasta está sempre completo.</li>
+<li><strong>Conversão:</strong> se <code>-f</code> pedir outros formatos
+(GrADS, binário, GeoTIFF, COG, ASCII, CSV, GeoJSON, XML, WMS), o NetCDF
+recém-gravado é convertido na hora. Se <code>nc</code> não estiver na
+lista, o NetCDF fica numa pasta temporária e é apagado depois da
+conversão.</li>
+</ol>
+<h1 data-number="17" id="anexo-api-http"><span class="header-section-number">17</span> Anexo: API HTTP</h1>
+<p>O mesmo recorte também está disponível como API web (FastAPI) no
+pacote <code>eta-subset-api</code>. Para rodar:</p>
+<div class="sourceCode" id="cb80"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
+<p>Exemplo de chamada:</p>
+<div class="sourceCode" id="cb81"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb81-1"><a href="#cb81-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
+<p>A documentação interativa fica em
+<code>http://localhost:8000/docs</code>. Hoje a API atende só à fonte
+<code>eta</code>.</p>
+</body>
+</html>

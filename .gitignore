@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# saídas dos recortes e dos exemplos
+saida/
+out/
+*.nc
+*.nc.part
+*.tif
+*.bin
+*.ctl
+*.asc
+*.prj
+*.aux.xml
+*_raw.json
+*.geojson
+*_wms/
+/*.csv
+/*.txt
+!requirements*.txt
+
+# cache local de metadados (fica em ~/.cache/sismom_subset, mas por via das dúvidas)
+.cache/
+sismom_cache/
+
+# sistema
+.DS_Store
+Thumbs.db

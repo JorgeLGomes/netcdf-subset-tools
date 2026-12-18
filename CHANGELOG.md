@@ -1,0 +1,31 @@
+# Histórico de versões
+
+As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
+as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
+
+## v1.9 (18/12/2026)
+
+- Roteiro com 19 exemplos de extração e conversão (`exemplos.sh` e `exemplos.bat`) e capítulo correspondente no manual.
+- Correção no manual: o valor negativo de `--undef` precisa ser passado como `--undef=-9.99e8`.
+
+## v1.8 (18/12/2026)
+
+- `tif` passa a gerar uma imagem por tempo e nível.
+- Novos formatos: `cog` (Cloud Optimized GeoTIFF), `xml` (metadados ISO 19115/19139 por imagem) e `wms` (pasta pronta para MapServer e GeoServer, com dimensões TIME e ELEVATION).
+- Variáveis processadas em paralelo (`-j`), download dos blocos em lotes com pipeline rede/CPU e repetição dos trechos que falham (`Server disconnected`).
+- Cache local de listagens, metadados e posição dos blocos (`~/.cache/sismom_subset`, validado pelo ETag), com `--no-cache`, `--refresh-cache` e `--clear-cache`.
+- Índice de blocos consultado sob demanda: recortes 3D do MOM caíram de 481 s para cerca de 7 s.
+
+## v1.7 (18/12/2026)
+
+- Manual atualizado: opções de saída (`-f`, extensão do `-o`), exemplos de `.ctl` e `.txt` regenerados, etapa de conversão em "Como funciona".
+- Título do `.ctl` passa a citar `sismom_subset.py` e o arquivo de origem no servidor.
+
+## Até a v1.6 (15 a 18/12/2026)
+
+- API HTTP (FastAPI) de recorte por área dos NetCDF do Eta (`api/`).
+- Script de linha de comando para uma fonte (`api/eta_subset.py`), depois generalizado para qualquer fonte do SisMOM com cadastro em `sources.yaml` (`sismom_subset.py`).
+- Modo interativo, com nomes longos das variáveis e pergunta de níveis só quando há eixo vertical.
+- `--list-levels` e documento com os níveis de cada arquivo (`docs/niveis.*`).
+- Conversão para GrADS, binário bruto, GeoTIFF, Esri ASCII Grid, ASCII com cabeçalho da grade, CSV (com a grade no cabeçalho) e GeoJSON, integrada ao recorte (`-f`) e disponível em `sismom_convert.py`.
+- Manual de uso em PDF e HTML.

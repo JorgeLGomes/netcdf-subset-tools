@@ -1,0 +1,44 @@
+# Fontes de dados para sismom_subset.py
+#
+# Cada fonte diz onde ficam os NetCDF de uma rodada. Para cadastrar uma nova,
+# copie um bloco e ajuste "path" (e, se precisar, "base_url" e "filename_regex").
+#
+# Campos aceitos em "path" (preenchidos a partir da rodada escolhida):
+#   {run}  -> 2026121500   {yyyy} {mm} {dd} {hh} -> partes da data
+#
+# filename_regex precisa ter os grupos nomeados "variable" e "table".
+# Grupos opcionais usados pelo script: "period" (AAAAMMDD[HH]-AAAAMMDD[HH]).
+
+defaults:
+  base_url: https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/
+  # onde listar as rodadas disponíveis (pastas que casam com run_regex)
+  runs_url: https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/
+  run_regex: '\d{10}'
+  # nomes no padrão CMIP: var_tabela_modelo_experimento_membro_grade[_período].nc
+  filename_regex: '^(?P<variable>.+)_(?P<table>[^_]+)_(?P<source_id>[^_]+)_(?P<experiment>[^_]+)_(?P<member>[^_]+)_(?P<grid>g[a-z]+)(?:_(?P<period>\d{8,12}-\d{8,12}))?\.nc$'
+
+sources:
+  eta:
+    description: Eta 4.4.1 regional, atmosfera, 10 km (grade regular 0,1°), forçado pelo BESM
+    path: '{run}/regional/eta/'
+
+  besm-atmos:
+    description: BESM 3.0 global, atmosfera (TQ062, ~1,9°), tabelas 6hrPlev/6hrPlevPt/day/fx
+    path: '{run}/global/atmos/'
+
+  besm-ocean:
+    description: BESM 3.0 global, oceano e gelo marinho (MOM6, 1°/0,5°), tabelas Oday/SIday/Ofx
+    path: '{run}/global/ocean/'
+
+  mom-regional:
+    description: MOM6 regional, oceano do Atlântico Sul tropical (1/28°), tabelas Ohr/Oday/Ofx
+    path: '{run}/regional/mom/'
+
+  # Exemplo de fonte em outro servidor:
+  # outro-modelo:
+  #   description: Meu modelo
+  #   base_url: https://servidor.exemplo/dados/
+  #   runs_url: https://servidor.exemplo/dados/
+  #   run_regex: '\d{10}'
+  #   path: '{yyyy}/{mm}/{run}/'
+  #   filename_regex: '^(?P<variable>[a-z0-9]+)_(?P<table>[a-z0-9]+)\.nc$'

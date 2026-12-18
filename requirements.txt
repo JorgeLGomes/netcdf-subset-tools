@@ -1,0 +1,10 @@
+numpy>=1.26
+pandas>=2.2
+xarray>=2024.6
+h5py>=3.10
+netCDF4>=1.7
+fsspec>=2024.6
+aiohttp>=3.9
+pyyaml>=6.0
+# opcional: GeoTIFF, COG, XML e WMS
+rasterio>=1.3

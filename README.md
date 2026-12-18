@@ -1,0 +1,132 @@
+# NetCDF Subset Tools
+
+Ferramentas para recortar e converter os NetCDF do SisMOM: o script `sismom_subset.py`, o conversor `sismom_convert.py`, o manual e a API HTTP do Eta.
+
+Script de linha de comando que recorta por **área, período e nível** os NetCDF do SisMOM (CPTEC/INPE), direto do servidor, sem baixar os arquivos inteiros. As fontes (modelos) ficam cadastradas em `sources.yaml`.
+
+## Estrutura do repositório
+
+| Caminho | Conteúdo |
+|---|---|
+| `sismom_subset.py` | script de recorte e conversão |
+| `sources.yaml` | cadastro das fontes (Eta, BESM atmosfera, BESM oceano, MOM regional) |
+| `sismom_convert.py` | conversão de NetCDF que já existem |
+| `exemplos.sh`, `exemplos.bat` | roteiro com 19 exemplos de extração e conversão |
+| `docs/` | manual e lista de níveis (Markdown, HTML e PDF); `docs/build.sh` regenera o HTML e o PDF |
+| `api/` | API HTTP (FastAPI) de recorte do Eta, com testes e Dockerfile |
+| `CHANGELOG.md` | histórico de versões |
+
+## Instalação
+
+```bash
+pip install -r requirements.txt   # ou: pip install numpy pandas xarray h5py netCDF4 fsspec aiohttp pyyaml
+pip install rasterio   # opcional: GeoTIFF, COG, XML e WMS
+```
+
+Deixe `sismom_subset.py` e `sources.yaml` na mesma pasta (o `sismom_convert.py` é opcional), ou indique outro YAML com `--sources`.
+
+## Fontes cadastradas
+
+| Fonte | Conteúdo | Tabelas |
+|---|---|---|
+| `eta` | Eta regional, atmosfera, 10 km (0,1°) | 1hr, 6hrPlevPt, fx |
+| `besm-atmos` | BESM global, atmosfera (~1,9°) | 6hrPlev, 6hrPlevPt, day, fx |
+| `besm-ocean` | BESM global, oceano e gelo (MOM6) | Oday, SIday, Ofx |
+| `mom-regional` | MOM6 regional, Atlântico Sul tropical (1/28°) | Ohr, Oday, Ofx |
+
+Para cadastrar uma fonte nova, copie um bloco em `sources.yaml` e ajuste `path`. Também dá para mudar `base_url`, `runs_url`, `run_regex` e `filename_regex`. O `path` aceita `{run}`, `{yyyy}`, `{mm}`, `{dd}` e `{hh}`.
+
+## Uso
+
+Sem argumentos, o script abre um **modo interativo**: você escolhe a fonte, a rodada, a variável, a área, o período e os níveis. A lista de variáveis mostra o nome longo e a unidade de cada uma (use `--short-names` para a lista curta). A pergunta de níveis só aparece para variáveis com dimensão vertical, e a de período é pulada para campos fixos.
+
+O manual completo está em [`docs/manual.pdf`](docs/manual.pdf) e [`docs/manual.html`](docs/manual.html), e a lista de níveis de cada arquivo em [`docs/niveis.pdf`](docs/niveis.pdf). O roteiro `exemplos.sh` (Linux/macOS) ou `exemplos.bat` (Windows) roda 19 exemplos de extração e conversão e grava tudo em `saida/`.
+
+```bash
+python sismom_subset.py
+```
+
+Pela linha de comando:
+
+```bash
+python sismom_subset.py --list-sources
+python sismom_subset.py -s eta --list-runs
+python sismom_subset.py -s besm-atmos -r 2026-12-15 --list-vars
+python sismom_subset.py -s eta --list-vars -l          # com nome longo e unidade
+python sismom_subset.py -s besm-ocean --list-levels    # níveis de todos os arquivos
+python sismom_subset.py -s besm-atmos --var ta:day --info
+
+# Eta: temperatura a 2 m, região de SP, 1 a cada 3 h no primeiro dia
+python sismom_subset.py -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 \
+    --start 2026-12-15T00 --end 2026-12-16T00 --step 3
+
+# BESM atmosfera: temperatura e precipitação diárias, 850 e 200 hPa
+python sismom_subset.py -s besm-atmos --var ta:day pr:day --levels 850 200 \
+    --bbox -80 -40 -30 10 -o saida/
+
+# Oceano global: temperatura até 100 m de profundidade
+python sismom_subset.py -s besm-ocean --var thetao --bbox -50 -30 -30 -10 --level-range 0 100
+
+# MOM regional: série num ponto
+python sismom_subset.py -s mom-regional --var thetao --point -38.4 -13.1 --level-range 0 100 \
+    --start 2026-12-15 --end 2026-12-16
+```
+
+| Opção | O que faz |
+|---|---|
+| `-s/--source` | fonte do YAML |
+| `-r/--run` | rodada: `2026121500`, `2026-12-15` ou `latest` (padrão) |
+| `-v/--var` | uma ou mais variáveis; use `var:tabela` quando a variável existe em mais de uma tabela (ex.: `tas:day`) |
+| `--table` | tabela padrão para todas as variáveis |
+| `--bbox LON_MIN LAT_MIN LON_MAX LAT_MAX` | área. Aceita longitude −180..180 ou 0..360 e caixas que cruzam a linha de data |
+| `--lat`, `--lon` | limites separados |
+| `--point LON LAT` | ponto de grade mais próximo |
+| `--start`, `--end` | período UTC, inclusivo |
+| `--step N` | 1 a cada N passos de tempo |
+| `--levels` | níveis exatos (hPa na atmosfera, metros no oceano) |
+| `--level-range MIN MAX` | todos os níveis no intervalo |
+| `-o` | pasta de saída, ou um arquivo (`.nc`, `.tif`, `.csv`...) quando é só uma variável |
+| `-f/--format` | `nc` (padrão), `grads`, `bin`, `tif`, `cog`, `asc`, `txt`, `csv`, `geojson`, `xml`, `wms` |
+| `-j/--jobs` | variáveis em paralelo (padrão 4) |
+| `--no-cache`, `--refresh-cache`, `--clear-cache` | controle do cache local de metadados |
+| `--dry-run` | só estima o volume |
+| `-l/--long-names` | em `--list-vars`, mostra o nome longo e a unidade |
+| `--list-levels` | lista os níveis verticais de todos os arquivos da rodada |
+| `--short-names` | modo interativo sem nomes longos |
+| `--max-gb` | limite de leitura por variável (padrão 3 GB; 0 = sem limite) |
+
+As coordenadas são detectadas pelos atributos CF, então funcionam tanto `lat`/`lon` quanto `yh`/`xh`/`xq` e `lev`/`z_l`. O script preserva os atributos, o `_FillValue` e o `time_bnds`. Quando um período está dividido em vários arquivos, ele junta todos no eixo do tempo.
+
+## Desempenho
+
+O volume lido depende do número de tempos e níveis pedidos, não do tamanho da área. Isso acontece porque cada bloco do arquivo guarda um passo de tempo (e um nível) do domínio inteiro. No Eta, cada passo ocupa uns 4 MB. Para pedidos grandes, use `--dry-run` antes.
+
+Várias variáveis no mesmo comando são processadas em paralelo (`-j`, padrão 4). Os blocos são baixados em lotes, e o lote seguinte é baixado enquanto o anterior é descomprimido. Trechos que falham por queda de conexão são pedidos de novo.
+
+Listagens, metadados e a posição dos blocos ficam em cache em `~/.cache/sismom_subset` (ou `$SISMOM_CACHE`), validados pelo `ETag` de cada arquivo. Com o cache, repetir um recorte de 4 variáveis do Eta caiu de 61 s para 8,5 s, e o `--list-vars -l` caiu de 9,5 s para 0,6 s. Um recorte 3D do MOM caiu de 481 s (8 min), quase todo lendo o índice de blocos, para 7 s.
+
+## Limitações
+
+O script só lê NetCDF4/HDF5. As rodadas antigas com outro formato (por exemplo, `2026083100`, que tem arquivos GrADS e pastas 2D/3D) não seguem o padrão de nomes e não aparecem na lista.
+
+## Conversão de formatos
+
+A conversão está embutida no `sismom_subset.py`: com `-f`, a saída já sai no formato pedido (sem `nc` na lista, o NetCDF intermediário nem aparece na pasta). Com uma variável, a extensão do `-o` (`.tif`, `.csv`, `.ctl`...) já escolhe o formato. Formatos: `grads` (.ctl + .bin), `bin` (binário bruto + .json), `tif` (GeoTIFF), `cog` (Cloud Optimized GeoTIFF), `asc` (Esri ASCII Grid + `.aux.xml`), `txt` (ASCII com cabeçalho completo da grade), `csv` (grade em linhas `#` no cabeçalho; `--csv-sem-cabecalho` desliga), `geojson` (com `bbox`, `crs` e descrição da grade), `xml` (metadados ISO 19139) e `wms`.
+
+`tif`, `cog`, `asc`, `xml` e `wms` geram **uma imagem por tempo e nível** (`..._2026121600_850.tif`).
+
+O formato `wms` gera uma pasta pronta para publicar como WMS com as dimensões `TIME` e `ELEVATION`. A pasta traz os COGs, um XML ISO 19139 por imagem, o mapfile do MapServer (com uma camada por nível para clientes sem `ELEVATION`) e a configuração de ImageMosaic, o SLD e o script `publicar_geoserver.sh` do GeoServer. O pacote foi testado no MapServer 8.0.1 e no GeoServer 2.26.2.
+
+O `sismom_convert.py` opcional faz a mesma conversão sobre NetCDF que já existem.
+
+```bash
+# direto no recorte (sem "nc" na lista, o .nc intermediário é apagado)
+python sismom_subset.py -s eta --var tas --bbox -48 -25 -44 -21 --start 2026-12-15 --end 2026-12-16 -f grads tif
+
+# pacote WMS (MapServer/GeoServer) com 2 níveis e 3 dias
+python sismom_subset.py -s besm-atmos --var ta:day --levels 850 200 --bbox -80 -40 -30 10 \
+    --start 2026-12-16 --end 2026-12-18 -f wms -o web/
+
+# sozinho, sobre qualquer NetCDF lat/lon
+python sismom_convert.py recorte.nc --to cog xml -o saida/
+```
