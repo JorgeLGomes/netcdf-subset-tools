@@ -32,6 +32,14 @@ def test_ajuste_campo_a_campo(tmp_path):
     assert s["eta"].acumulacao == pacote["eta"].acumulacao
 
 
+def test_defaults_do_usuario_so_nas_fontes_dele(tmp_path):
+    texto = "defaults:\n  base_url: https://espelho.exemplo/\nsources:\n  eta:\n    description: espelho\n"
+    s = load_sources(_yaml(tmp_path, texto))
+    pacote = load_sources(PACKAGE_SOURCES)
+    assert s["eta"].base_url == "https://espelho.exemplo/"
+    assert s["besm-atmos"].base_url == pacote["besm-atmos"].base_url
+
+
 def test_remover_e_substituir(tmp_path):
     s = load_sources(_yaml(tmp_path, "sources:\n  besm-ocean: null\n"))
     assert "besm-ocean" not in s and "eta" in s

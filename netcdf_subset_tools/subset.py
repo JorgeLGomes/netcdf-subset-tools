@@ -489,7 +489,7 @@ def _raw_sources(path: str) -> dict:
 def load_sources(path: str) -> dict[str, Source]:
     """Lê as fontes. Um YAML que não é o do pacote se SOMA ao do pacote: fontes novas são
     acrescentadas e as de mesmo nome são ajustadas campo a campo (só os campos que o
-    arquivo traz mudam). `fonte: null` tira uma fonte do pacote, e `substituir: true` no
+    arquivo traz, na fonte ou nos seus defaults, mudam). `fonte: null` tira uma fonte do pacote, e `substituir: true` no
     topo do arquivo faz ele valer sozinho, como até a v1.16."""
     cfg = _read_yaml_sources(path)
     user = _raw_sources(path)
@@ -500,8 +500,8 @@ def load_sources(path: str) -> dict[str, Source]:
         if s is None:
             raw.pop(name, None)
         elif merge and name in raw:
-            own = (cfg.get("sources") or {}).get(name) or {}
-            raw[name] = {**raw[name], **own}  # só os campos escritos na fonte do usuário
+            # campos escritos na fonte (e os defaults do arquivo do usuário) por cima dos do pacote
+            raw[name] = {**raw[name], **s}
         elif merge:  # fonte nova: herda os defaults do pacote (servidor e padrão de nomes)
             pkg_defaults = _read_yaml_sources(PACKAGE_SOURCES).get("defaults", {}) or {}
             raw[name] = {**pkg_defaults, **s}

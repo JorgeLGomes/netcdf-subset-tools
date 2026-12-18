@@ -1170,7 +1170,7 @@ O `sources.yaml` que vem com o pacote fica em `netcdf_subset_tools/sources.yaml`
 Desde a versão 1.17, o arquivo do usuário **se soma** ao do pacote, e por isso só precisa ter o que muda:
 
 - **fonte nova:** é acrescentada às do pacote e herda os `defaults` dele (servidor do CPTEC e padrão de nomes do SisMOM), a não ser que o arquivo traga os seus. Numa fonte do mesmo servidor, basta o `path`;
-- **fonte com o nome de uma do pacote:** só os campos escritos mudam (ex.: `eta: {base_url: https://espelho.exemplo/sismom/}` troca só o servidor do Eta);
+- **fonte com o nome de uma do pacote:** só os campos escritos mudam (ex.: `eta: {base_url: https://espelho.exemplo/sismom/}` troca só o servidor do Eta). Os `defaults` do arquivo do usuário valem para as fontes escritas nele, mas não mexem nas outras fontes do pacote;
 - **`fonte: null`:** tira a fonte do pacote da lista;
 - **`substituir: true`** no topo do arquivo: ele vale sozinho, sem as fontes do pacote (como até a versão 1.16).
 
