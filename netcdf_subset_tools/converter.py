@@ -75,8 +75,6 @@ def main(argv=None):
                 cfg = {k: v for k, v in (("unidade", a.acum_unidade), ("tipo", a.acum_tipo),
                                          ("zera", a.acum_zera)) if v}
                 stem = os.path.splitext(os.path.basename(path))[0] + f"_acum{rotulo(duracao(a.acumular))}"
-                if a.acum_passo and duracao(a.acum_passo) != duracao(a.acumular):
-                    stem += f"_cada{rotulo(duracao(a.acum_passo))}"
                 dst = os.path.join(a.output or os.path.dirname(os.path.abspath(path)), stem + ".nc")
                 try:
                     acumular(path, dst, a.acumular, inicio=_subset.parse_time(a.acum_inicio),

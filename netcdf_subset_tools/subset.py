@@ -2798,9 +2798,8 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     keep_nc = "nc" in formats
     if acum:
         from .acumulado import duracao, rotulo
-        name_acc = name if single_file else name + f"_acum{rotulo(duracao(acum))}" + (
-            f"_cada{rotulo(duracao(a.acum_passo))}" if getattr(a, "acum_passo", None)
-            and duracao(a.acum_passo) != duracao(acum) else "")
+        # o passo não entra no nome: cada imagem já leva o fim da sua janela (a validade)
+        name_acc = name if single_file else name + f"_acum{rotulo(duracao(acum))}"
     # sem "nc" pedido, o NetCDF é só intermediário: vai para uma pasta temporária
     import tempfile
     organized = not single_file and not getattr(a, "flat", False)

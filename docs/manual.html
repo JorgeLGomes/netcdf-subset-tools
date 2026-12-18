@@ -93,7 +93,7 @@ code span.wa { color: #8f5902; font-weight: bold; font-style: italic; }
 <h1 class="title">sismom-subset — Manual de uso</h1>
 <p class="subtitle">Recorte por área, período e nível dos NetCDF do
 SisMOM (CPTEC/INPE)</p>
-<p class="date">Dezembro de 2026 · versão 1.16</p>
+<p class="date">Dezembro de 2026 · versão 1.16.1</p>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -290,9 +290,9 @@ NetCDF que já existem). Direto do GitHub:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># a versão estável mais recente (tag stable, recomendada)</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable&quot;</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># uma versão específica (tag do GitHub)</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.16&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.16.1&quot;</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># o .whl anexado à release no GitHub</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.16-py3-none-any.whl[all]&quot;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.16.1-py3-none-any.whl[all]&quot;</span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># a partir de um clone do repositório (-e para editar o código)</span></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> <span class="st">&quot;.[all]&quot;</span></span></code></pre></div>
 <p>Depois de instalar, os comandos ficam disponíveis em qualquer
@@ -885,9 +885,10 @@ sem cadastro e sem unidade no arquivo, informe
 <code>--acum-unidade</code> (e <code>--acum-tipo</code>, se preciso);
 sem isso, o script para com uma mensagem clara em vez de somar às
 cegas.</p>
-<p>Os nomes ganham <code>_acum24h</code> (e <code>_cada6h</code>, quando
-o passo é diferente da duração), e o resultado funciona com todos os
-formatos de <code>-f</code> e com as pastas por rodada:</p>
+<p>Os nomes ganham <code>_acum24h</code>, e cada imagem leva no fim do
+nome a data de validade do acumulado, que é o fim da janela
+(<code>..._acum24h_2026121912.png</code>). O o resultado funciona com
+todos os formatos de <code>-f</code> e com as pastas por rodada:</p>
 <div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Eta: chuva em 24 h, nova janela a cada 6 h, a partir de 15/12 12Z: NetCDF e mapas PNG</span></span>
 <span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">--var</span> pr <span class="at">--bbox</span> <span class="at">-50</span> <span class="at">-25</span> <span class="at">-40</span> <span class="at">-15</span> <span class="dt">\</span></span>
 <span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">--acumular</span> 24h <span class="at">--acum-inicio</span> 2026-12-15T12 <span class="at">--acum-passo</span> 6h <span class="at">--end</span> 2026-12-18 <span class="dt">\</span></span>

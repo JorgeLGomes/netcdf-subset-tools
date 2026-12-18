@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.16"
+date: "Dezembro de 2026 · versão 1.16.1"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.16"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.16.1"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.16-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.16.1-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -346,7 +346,7 @@ A soma é feita em fluxo. Cada tempo é baixado e lido uma vez só, mesmo com ja
 
 No Eta, cada valor é o acumulado no intervalo da própria tabela, em metros: na saída horária, a chuva da hora; numa saída de 6 em 6 h, a chuva das 6 h. O `long_name` "Total 6h Precip." do arquivo horário é herdado e não vale para ele. O intervalo de cada registro é tirado do espaçamento entre os tempos, por isso `--step` não pode ser usado com `--acumular`. Precipitação, neve e fluxos de água saem em **mm** (1 kg m⁻² = 1 mm). Para variáveis sem cadastro e sem unidade no arquivo, informe `--acum-unidade` (e `--acum-tipo`, se preciso); sem isso, o script para com uma mensagem clara em vez de somar às cegas.
 
-Os nomes ganham `_acum24h` (e `_cada6h`, quando o passo é diferente da duração), e o resultado funciona com todos os formatos de `-f` e com as pastas por rodada:
+Os nomes ganham `_acum24h`, e cada imagem leva no fim do nome a data de validade do acumulado, que é o fim da janela (`..._acum24h_2026121912.png`). O o resultado funciona com todos os formatos de `-f` e com as pastas por rodada:
 
 ```bash
 # Eta: chuva em 24 h, nova janela a cada 6 h, a partir de 15/12 12Z: NetCDF e mapas PNG

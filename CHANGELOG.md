@@ -3,6 +3,10 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.16.1 (18/12/2026)
+
+- Acumulado: o nome dos arquivos deixa de levar `_cada6h` (o passo entre janelas). Fica só `_acum24h`, e cada imagem já traz a data de validade do acumulado (o fim da janela).
+
 ## v1.16 (18/12/2026)
 
 - Mapas PNG (`png` e `pnggeo`) com as escalas de cores das figuras operacionais do SisMOM (`sismom_fig/sismom_oper` no FTP do CPTEC): mesmos níveis, mesmas cores e mesmas unidades (°C, hPa, mm, g/kg) para Eta (`pr`, `psl`, `tas`, `sfcWind`), BESM atmosfera (`huss`, `pr`, `tas`), BESM oceano e MOM regional (`so`, `sos`, `thetao`, `tos`), e para a precipitação acumulada com `--acumular`. A conversão de unidade vale só para a imagem.
