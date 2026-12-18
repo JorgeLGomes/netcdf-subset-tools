@@ -3,6 +3,13 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.11.1 (18/12/2026)
+
+- O `--help` mostra os exemplos com o nome do comando em uso: `sismom-subset`/`sismom-convert` quando instalado via pip, `python sismom_subset.py` na pasta do repositório e `python -m netcdf_subset_tools` como módulo. Na v1.11, os exemplos do help instalado ainda diziam `python sismom_subset.py`, que falha fora da pasta do repositório.
+- `sismom-convert --help` passa a trazer exemplos.
+- README e manual usam os comandos `sismom-subset` e `sismom-convert` nos exemplos.
+- `exemplos.sh` e `exemplos.bat` usam os comandos instalados quando existem e, senão, os scripts da pasta.
+
 ## v1.11 (18/12/2026)
 
 - Pacote pip `netcdf-subset-tools` (`pyproject.toml`), instalável direto do GitHub (`pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools"`) ou pelo `.whl` da release.

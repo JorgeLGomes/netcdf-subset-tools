@@ -1,13 +1,13 @@
 ---
-title: "sismom_subset.py — Manual de uso"
+title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.11"
+date: "Dezembro de 2026 · versão 1.11.1"
 lang: pt-BR
 ---
 
 # Visão geral
 
-O `sismom_subset.py` é um script em Python, de linha de comando, que baixa **recortes** dos arquivos NetCDF de previsão do SisMOM publicados em
+O `sismom-subset` (script `sismom_subset.py`, do pacote `netcdf-subset-tools`) é um programa em Python, de linha de comando, que baixa **recortes** dos arquivos NetCDF de previsão do SisMOM publicados em
 <https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/>.
 
 Você escolhe:
@@ -24,7 +24,7 @@ Várias variáveis são baixadas em paralelo, e os metadados de cada arquivo fic
 As fontes ficam cadastradas no arquivo **`sources.yaml`**, que vem com o pacote. Para incluir um modelo novo, não é preciso mexer no código.
 
 ::: dica
-**Atalho:** rode `sismom-subset` (ou `python sismom_subset.py`) sem argumentos para abrir o **modo interativo**, que pergunta a fonte, a rodada, a variável, a área, o período e os níveis.
+**Atalho:** rode `sismom-subset` sem argumentos para abrir o **modo interativo**, que pergunta a fonte, a rodada, a variável, a área, o período e os níveis.
 :::
 
 # Instalação
@@ -60,9 +60,9 @@ Outras formas:
 
 ```bash
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.11"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.11.1"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.11-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.11.1-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -77,7 +77,7 @@ python -m netcdf_subset_tools --help     # o mesmo que sismom-subset
 ```
 
 ::: nota
-**Neste manual**, os exemplos usam `python sismom_subset.py` e `python sismom_convert.py`, que é como se roda sem instalar. Com o pacote instalado, troque por `sismom-subset` e `sismom-convert`: as opções são as mesmas.
+**Neste manual**, os exemplos usam os comandos instalados pelo pip, `sismom-subset` e `sismom-convert`. Para rodar sem instalar, na pasta do repositório, troque por `sismom-subset` e `sismom-convert` (ou `python -m netcdf_subset_tools`): as opções são as mesmas.
 :::
 
 ## Sem instalar
@@ -117,13 +117,13 @@ Para usar outro cadastro de fontes (por exemplo, uma cópia do `sources.yaml` co
 
 ```bash
 # 1. Quais fontes existem?
-python sismom_subset.py --list-sources
+sismom-subset --list-sources
 
 # 2. Quais variáveis tem a rodada de 15/12/2026 do Eta?
-python sismom_subset.py -s eta -r 2026121500 --list-vars
+sismom-subset -s eta -r 2026121500 --list-vars
 
 # 3. Temperatura a 2 m sobre a região de SP, primeiras 24 h
-python sismom_subset.py -s eta -r 2026121500 --var tas \
+sismom-subset -s eta -r 2026121500 --var tas \
     --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-16T00
 ```
 
@@ -145,7 +145,7 @@ eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc
 As tabelas seguem o padrão CMIP: `1hr` é horária, `6hrPlev` é a cada 6 h, `6hrPlevPt` é a cada 6 h em níveis de pressão, `day`/`Oday`/`SIday` são diárias e `fx`/`Ofx` são campos fixos (orografia, máscara terra-mar, batimetria).
 
 ```text
-$ python sismom_subset.py --list-sources
+$ sismom-subset --list-sources
 eta            Eta 4.4.1 regional, atmosfera, 10 km (grade regular 0,1°), forçado pelo BESM
                https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/{run}/regional/eta/
 besm-atmos     BESM 3.0 global, atmosfera (TQ062, ~1,9°), tabelas 6hrPlev/6hrPlevPt/day/fx
@@ -163,7 +163,7 @@ Antes de recortar, use os comandos de listagem para saber o que existe.
 ## Rodadas disponíveis: `--list-runs`
 
 ```text
-$ python sismom_subset.py -s eta --list-runs
+$ sismom-subset -s eta --list-runs
 2026083100
 2026112800
 ...
@@ -176,7 +176,7 @@ A rodada pode ser informada como `2026121500`, `20261215` (assume 00 UTC), `2026
 ## Variáveis de uma rodada: `--list-vars`
 
 ```text
-$ python sismom_subset.py -s besm-atmos -r 2026121500 --list-vars
+$ sismom-subset -s besm-atmos -r 2026121500 --list-vars
 amdl:6hrPlev                31K  amdl_6hrPlev_BESM-3p0_dcppB-forecast_s2026121500-...
 amdl:day                   165K  amdl_day_BESM-3p0_dcppB-forecast_s2026121500-...
 clt:6hrPlev                 77K  clt_6hrPlev_BESM-3p0_dcppB-forecast_s2026121500-...
@@ -188,7 +188,7 @@ Cada linha mostra `variável:tabela`, o tamanho do arquivo no servidor e o nome 
 Com **`-l` / `--long-names`**, o nome do arquivo é trocado pelo **nome longo** e pela unidade da variável, lidos do cabeçalho de cada arquivo. Isso leva alguns segundos a mais:
 
 ```text
-$ python sismom_subset.py -s mom-regional -r 2026121500 --list-vars -l
+$ sismom-subset -s mom-regional -r 2026121500 --list-vars -l
 (lendo os nomes longos de 16 arquivos...)
 coriolis:Ofx               ...  Coriolis parameter at corner (Bu) points [s-1]
 deptho:Ofx                 ...  Sea Floor Depth [m]
@@ -206,7 +206,7 @@ O nome longo e a unidade aparecem exatamente como estão nos arquivos. Em alguma
 Mostra as dimensões, o domínio, o período, os níveis e o tamanho dos blocos:
 
 ```text
-$ python sismom_subset.py -s eta -r 2026121500 --var ta --info -q
+$ sismom-subset -s eta -r 2026121500 --var ta --info -q
 ta:6hrPlevPt  Temperature  (ta_6hrPlevPt_ETA-4p4p1_dcppB-forecast_s2026121500-...)
   dims: {'time': 121, 'lev': 22, 'lat': 1061, 'lon': 1806}  chunks: (1, 1, 1061, 1806)
   lat (lat): -66.494 a 39.506
@@ -221,7 +221,7 @@ ta:6hrPlevPt  Temperature  (ta_6hrPlevPt_ETA-4p4p1_dcppB-forecast_s2026121500-..
 Lê só o cabeçalho de cada arquivo da rodada e agrupa as variáveis pela coordenada vertical:
 
 ```text
-$ python sismom_subset.py -s besm-atmos -r 2026121500 --list-levels
+$ sismom-subset -s besm-atmos -r 2026121500 --list-levels
 # níveis verticais — fonte besm-atmos, rodada 2026121500
 
 lev (hPa), 18 níveis:
@@ -246,7 +246,7 @@ A lista completa, com todos os valores e as variáveis de cada grupo, está no d
 No BESM, a mesma variável aparece em mais de uma frequência. Nesse caso, o script pede que você escolha a tabela:
 
 ```text
-$ python sismom_subset.py -s besm-atmos -r 2026121500 --var tas
+$ sismom-subset -s besm-atmos -r 2026121500 --var tas
 erro: 'tas' existe em mais de uma tabela (6hrPlev, day); use --var tas:6hrPlev ou --table
 ```
 
@@ -307,7 +307,7 @@ O nome automático segue o padrão
 ## Eta: temperatura a 2 m, de 3 em 3 horas
 
 ```text
-$ python sismom_subset.py -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 \
+$ sismom-subset -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 \
       --start 2026-12-15T00 --end 2026-12-16T00 --step 3 -o saida/
 fonte eta, rodada 2026121500
 [eta/tas:1hr] 1 arquivo(s); lendo metadados
@@ -318,21 +318,21 @@ fonte eta, rodada 2026121500
 ## Eta: vento e geopotencial em 850 e 500 hPa
 
 ```bash
-python sismom_subset.py -s eta --var ua va zg --levels 850 500 \
+sismom-subset -s eta --var ua va zg --levels 850 500 \
     --bbox -60 -35 -35 -10 --start 2026-12-20 --end 2026-12-22 -o saida/
 ```
 
 ## Eta: precipitação acumulada horária em um ponto (São Paulo)
 
 ```bash
-python sismom_subset.py -s eta -r 2026121500 --var pr \
+sismom-subset -s eta -r 2026121500 --var pr \
     --point -46.63 -23.55 --start 2026-12-15 --end 2026-12-22 -o pr_sp.nc
 ```
 
 ## BESM atmosfera: duas variáveis diárias e níveis de pressão
 
 ```text
-$ python sismom_subset.py -s besm-atmos -r 2026121500 --var ta:day pr:day \
+$ sismom-subset -s besm-atmos -r 2026121500 --var ta:day pr:day \
       --levels 850 200 --bbox -80 -40 -30 10 -o saida/
 fonte besm-atmos, rodada 2026121500
 [besm-atmos/ta:day] 1 arquivo(s); lendo metadados
@@ -346,7 +346,7 @@ fonte besm-atmos, rodada 2026121500
 ## BESM oceano: temperatura até 100 m de profundidade
 
 ```text
-$ python sismom_subset.py -s besm-ocean -r 2026121500 --var thetao \
+$ sismom-subset -s besm-ocean -r 2026121500 --var thetao \
       --bbox -50 -30 -30 -10 --level-range 0 100 --start 2026-12-15 --end 2026-12-18 -o saida/
 [besm-ocean/thetao:Oday] 1 arquivo(s); lendo metadados
   recorte {'time': 3, 'z_l': 10, 'yh': 40, 'xh': 20}: 8 MB a ler do servidor
@@ -356,13 +356,13 @@ $ python sismom_subset.py -s besm-ocean -r 2026121500 --var thetao \
 ## BESM oceano: região que cruza a linha de data (Pacífico equatorial)
 
 ```bash
-python sismom_subset.py -s besm-ocean -r 2026121500 --var tos --bbox 170 -10 -170 10 -o pacifico.nc
+sismom-subset -s besm-ocean -r 2026121500 --var tos --bbox 170 -10 -170 10 -o pacifico.nc
 ```
 
 ## MOM regional: série horária da TSM em frente a Salvador
 
 ```text
-$ python sismom_subset.py -s mom-regional -r 2026121500 --var tos \
+$ sismom-subset -s mom-regional -r 2026121500 --var tos \
       --point -38.4 -13.1 --start 2026-12-15 --end 2026-12-16 -o saida/tos_salvador.nc
 [mom-regional/tos:Ohr] 1 arquivo(s); lendo metadados
   recorte {'time': 24, 'yh': 1, 'xh': 1}: 20 MB a ler do servidor
@@ -372,14 +372,14 @@ $ python sismom_subset.py -s mom-regional -r 2026121500 --var tos \
 ## Campos fixos (orografia, máscara, batimetria)
 
 ```bash
-python sismom_subset.py -s eta --var orog sftlf --bbox -55 -35 -35 -15 -o fixos/
-python sismom_subset.py -s mom-regional --var deptho --bbox -40 -20 -35 -15 -o fixos/
+sismom-subset -s eta --var orog sftlf --bbox -55 -35 -35 -15 -o fixos/
+sismom-subset -s mom-regional --var deptho --bbox -40 -20 -35 -15 -o fixos/
 ```
 
 ## Estimar antes de baixar: `--dry-run`
 
 ```text
-$ python sismom_subset.py -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 --dry-run
+$ sismom-subset -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 --dry-run
 [eta/tas:1hr] 1 arquivo(s); lendo metadados
   recorte {'time': 721, 'lat': 40, 'lon': 40}: 2,876 MB a ler do servidor
 ```
@@ -387,7 +387,7 @@ $ python sismom_subset.py -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 
 ## Modo interativo
 
 ```text
-$ python sismom_subset.py
+$ sismom-subset
 
 Fontes cadastradas:
   1) eta            Eta 4.4.1 regional, atmosfera, 10 km ...
@@ -416,7 +416,7 @@ Níveis (ex.: 850 500, ou faixa 0-100; vazio = todos): 850 200
 Pasta de saída [.]: saida
 ```
 
-Por padrão, a lista de variáveis do modo interativo mostra o **nome longo** e a unidade de cada variável, com as tabelas disponíveis lado a lado. Para uma lista mais curta e rápida, só com `var:tabela`, use `python sismom_subset.py -i --short-names`.
+Por padrão, a lista de variáveis do modo interativo mostra o **nome longo** e a unidade de cada variável, com as tabelas disponíveis lado a lado. Para uma lista mais curta e rápida, só com `var:tabela`, use `sismom-subset -i --short-names`.
 
 O modo interativo só faz as perguntas que se aplicam às variáveis escolhidas:
 
@@ -429,9 +429,9 @@ Para forçar o modo interativo junto com outras opções, por exemplo outro YAML
 
 # Conversão de formatos (binário e GIS)
 
-A conversão está **embutida no `sismom_subset.py`**: com `-f/--format`, o script já entrega o dado no formato pedido, sem depender de outro arquivo. Quando `nc` não está na lista, o NetCDF é só um passo intermediário, gravado numa pasta temporária e apagado no fim, e na pasta de saída ficam só os arquivos pedidos.
+A conversão está **embutida no `sismom-subset`**: com `-f/--format`, o script já entrega o dado no formato pedido, sem depender de outro arquivo. Quando `nc` não está na lista, o NetCDF é só um passo intermediário, gravado numa pasta temporária e apagado no fim, e na pasta de saída ficam só os arquivos pedidos.
 
-O `sismom_convert.py` (comando `sismom-convert` no pacote instalado) é opcional. Ele serve para converter NetCDF que já existem (de recortes antigos ou qualquer NetCDF CF em grade lat/lon) e usa o mesmo código do recorte.
+O `sismom-convert` (ou `python sismom_convert.py`, sem instalar) é opcional. Ele serve para converter NetCDF que já existem (de recortes antigos ou qualquer NetCDF CF em grade lat/lon) e usa o mesmo código do recorte.
 
 | Formato | Arquivos gerados | Para que serve |
 |---|---|---|
@@ -453,16 +453,16 @@ O `sismom_convert.py` (comando `sismom-convert` no pacote instalado) é opcional
 
 ```bash
 # recorte já convertido para GrADS e GeoTIFF; sem "nc" na lista, só .ctl/.bin/.tif ficam na pasta
-python sismom_subset.py -s eta -r 2026121500 --var tas pr --bbox -48 -25 -44 -21 \
+sismom-subset -s eta -r 2026121500 --var tas pr --bbox -48 -25 -44 -21 \
     --start 2026-12-15 --end 2026-12-16 -f grads tif -o saida/
 
 # mantendo também o NetCDF
-python sismom_subset.py -s besm-atmos --var ta:day --levels 850 200 --bbox -80 -40 -30 10 -f nc grads csv
+sismom-subset -s besm-atmos --var ta:day --levels 850 200 --bbox -80 -40 -30 10 -f nc grads csv
 
 # com uma variável, a extensão do -o já escolhe o formato
-python sismom_subset.py -s mom-regional --var tos --point -38.4 -13.1 \
+sismom-subset -s mom-regional --var tos --point -38.4 -13.1 \
     --start 2026-12-15 --end 2026-12-16 -o tsm_salvador.csv
-python sismom_subset.py -s eta --var tas --bbox -48 -25 -44 -21 --start 2026-12-15 --end 2026-12-16 -o tas_sp.tif
+sismom-subset -s eta --var tas --bbox -48 -25 -44 -21 --start 2026-12-15 --end 2026-12-16 -o tas_sp.tif
 ```
 
 Saída típica:
@@ -486,12 +486,12 @@ Extensões reconhecidas no `-o`: `.nc`, `.ctl` (GrADS), `.bin` (bruto), `.tif`, 
 
 No modo interativo, o script pergunta os formatos depois dos níveis (o padrão é `nc`).
 
-## Sozinho: `sismom-convert` ou `python sismom_convert.py`
+## Sozinho: `sismom-convert`
 
 ```bash
-python sismom_convert.py recorte.nc --to grads tif csv
-python sismom_convert.py saida/*.nc --to tif -o gis/
-python sismom_convert.py recorte.nc --to grads --undef=-9.99e8
+sismom-convert recorte.nc --to grads tif csv
+sismom-convert saida/*.nc --to tif -o gis/
+sismom-convert recorte.nc --to grads --undef=-9.99e8
 ```
 
 | Opção | Descrição |
@@ -603,7 +603,7 @@ Para ler o arquivo, use `pandas.read_csv(arquivo, comment="#")` em Python ou `re
 Com `-f wms`, cada variável ganha uma pasta `..._wms/` pronta para virar uma camada WMS com **dimensão de tempo (`TIME`) e de nível (`ELEVATION`)**. O WMS é um serviço, não um formato de arquivo. Por isso o script entrega as imagens e a configuração dos dois servidores mais usados, e o servidor faz o resto.
 
 ```bash
-python sismom_subset.py -s besm-atmos -r 2026121500 --var ta:day --levels 850 200 \
+sismom-subset -s besm-atmos -r 2026121500 --var ta:day --levels 850 200 \
     --bbox -80 -40 -30 10 --start 2026-12-16 --end 2026-12-18 -f wms -o web/
 ```
 
@@ -687,7 +687,7 @@ As conversões foram conferidas com ferramentas independentes em recortes das qu
 Os comandos abaixo também estão prontos para rodar em `exemplos.sh` (Linux e macOS) e `exemplos.bat` (Windows). Todos usam a rodada `2026121500` e gravam em `saida/`. Eles foram executados em 18/12/2026; o tempo indicado inclui a leitura do servidor com o cache vazio.
 
 ::: dica
-Para rodar só um exemplo, copie a linha correspondente. No Windows, use `python` no lugar de `python3`.
+Para rodar só um exemplo, copie a linha correspondente. Os roteiros usam os comandos `sismom-subset` e `sismom-convert` quando o pacote está instalado e, se não estiver, `python sismom_subset.py` e `python sismom_convert.py` da pasta do repositório.
 :::
 
 ## Extração
@@ -697,7 +697,7 @@ Para rodar só um exemplo, copie a linha correspondente. No Windows, use `python
 Caixa lon/lat e período em UTC. Sem -f, a saída é NetCDF.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v tas --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-16T00 -o saida/eta
+sismom-subset -s eta -r 2026121500 -v tas --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-16T00 -o saida/eta
 ```
 
 Gera (6 s):
@@ -711,7 +711,7 @@ eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc
 --point pega o ponto de grade mais próximo; a extensão .csv do -o já escolhe o formato.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v pr --point -46.63 -23.55 --start 2026-12-15 --end 2026-12-18 -o saida/eta/chuva_sp.csv
+sismom-subset -s eta -r 2026121500 -v pr --point -46.63 -23.55 --start 2026-12-15 --end 2026-12-18 -o saida/eta/chuva_sp.csv
 ```
 
 Gera (8 s):
@@ -725,7 +725,7 @@ chuva_sp.csv
 Variáveis 3D (tabela 6hrPlevPt) com --levels. As três são baixadas ao mesmo tempo.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v ua va ta --levels 850 500 --bbox -58 -34 -48 -22 --start 2026-12-15 --end 2026-12-17 -o saida/eta
+sismom-subset -s eta -r 2026121500 -v ua va ta --levels 850 500 --bbox -58 -34 -48 -22 --start 2026-12-15 --end 2026-12-17 -o saida/eta
 ```
 
 Gera (16 s):
@@ -741,7 +741,7 @@ eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121700.nc
 Tabela escolhida com var:tabela, porque pr existe em mais de uma.
 
 ```bash
-python3 sismom_subset.py -s besm-atmos -r 2026121500 -v pr:day --bbox -82 -56 -34 13 --start 2026-12-16 --end 2026-12-25 -o saida/besm
+sismom-subset -s besm-atmos -r 2026121500 -v pr:day --bbox -82 -56 -34 13 --start 2026-12-16 --end 2026-12-25 -o saida/besm
 ```
 
 Gera (5 s):
@@ -755,7 +755,7 @@ besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc
 --level-range pega todos os níveis de profundidade no intervalo.
 
 ```bash
-python3 sismom_subset.py -s besm-ocean -r 2026121500 -v thetao --level-range 0 100 --bbox -50 -35 -20 -5 --start 2026-12-16 --end 2026-12-20 -o saida/besm
+sismom-subset -s besm-ocean -r 2026121500 -v thetao --level-range 0 100 --bbox -50 -35 -20 -5 --start 2026-12-16 --end 2026-12-20 -o saida/besm
 ```
 
 Gera (6 s):
@@ -769,7 +769,7 @@ besm-ocean_thetao_Oday_2026121500_lat-35_-5_lon-50_-20_2026121612-2026121912.nc
 Longitudes 160 a -160 (ou 160 a 200): o script junta os dois lados.
 
 ```bash
-python3 sismom_subset.py -s besm-ocean -r 2026121500 -v tos --bbox 160 -10 -160 10 --start 2026-12-16 --end 2026-12-20 -o saida/besm
+sismom-subset -s besm-ocean -r 2026121500 -v tos --bbox 160 -10 -160 10 --start 2026-12-16 --end 2026-12-20 -o saida/besm
 ```
 
 Gera (4 s):
@@ -783,7 +783,7 @@ besm-ocean_tos_Oday_2026121500_lat-10_10_lon160_-160_2026121612-2026121912.nc
 Ponto no oceano; um ponto em terra daria só valores ausentes (o script avisa).
 
 ```bash
-python3 sismom_subset.py -s mom-regional -r 2026121500 -v thetao --point -37.5 -13.5 --level-range 0 200 --start 2026-12-15T00 --end 2026-12-15T12 --step 6 -o saida/mom/perfil_salvador.csv
+sismom-subset -s mom-regional -r 2026121500 -v thetao --point -37.5 -13.5 --level-range 0 200 --start 2026-12-15T00 --end 2026-12-15T12 --step 6 -o saida/mom/perfil_salvador.csv
 ```
 
 Gera (7 s):
@@ -797,7 +797,7 @@ perfil_salvador.csv
 Campos fx não têm tempo, então não precisam de --start/--end.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v orog:fx --bbox -48 -25 -44 -21 -o saida/eta/orografia_sp.tif
+sismom-subset -s eta -r 2026121500 -v orog:fx --bbox -48 -25 -44 -21 -o saida/eta/orografia_sp.tif
 ```
 
 Gera (3 s):
@@ -811,7 +811,7 @@ orografia_sp_fixo.tif
 --dry-run só mostra o volume que seria lido do servidor.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v hus --bbox -48 -25 -44 -21 --dry-run
+sismom-subset -s eta -r 2026121500 -v hus --bbox -48 -25 -44 -21 --dry-run
 ```
 
 Mostra (31 s):
@@ -827,7 +827,7 @@ recorte {'time': 121, 'lev': 22, 'lat': 40, 'lon': 40}: 13,016 MB a ler do servi
 Gera .ctl + .bin; abre no GrADS (open arquivo.ctl) e no CDO (cdo -f nc import_binary arquivo.ctl saida.nc).
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v tas --bbox -48 -25 -44 -21 --start 2026-12-15 --end 2026-12-16 --step 3 -f grads -o saida/grads
+sismom-subset -s eta -r 2026121500 -v tas --bbox -48 -25 -44 -21 --start 2026-12-15 --end 2026-12-16 --step 3 -f grads -o saida/grads
 ```
 
 Gera (5 s):
@@ -842,7 +842,7 @@ eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.bin
 tif e cog geram uma imagem por tempo (e por nível).
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v tas --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-15T06 --step 3 -f tif cog -o saida/gis
+sismom-subset -s eta -r 2026121500 -v tas --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-15T06 --step 3 -f tif cog -o saida/gis
 ```
 
 Gera (4 s):
@@ -859,7 +859,7 @@ eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121506_2026121506.ti
 Um .asc (com .prj e .aux.xml) e um .xml por tempo e nível.
 
 ```bash
-python3 sismom_subset.py -s besm-atmos -r 2026121500 -v ta:day --levels 850 200 --bbox -80 -40 -30 10 --start 2026-12-16 --end 2026-12-17 -f asc xml -o saida/gis
+sismom-subset -s besm-atmos -r 2026121500 -v ta:day --levels 850 200 --bbox -80 -40 -30 10 --start 2026-12-16 --end 2026-12-17 -f asc xml -o saida/gis
 ```
 
 Gera (2 s):
@@ -876,7 +876,7 @@ besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121700_20261216
 txt: um bloco por tempo, com a grade descrita no cabeçalho; csv: tabela longa com a grade em linhas '#'.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v pr --bbox -47 -24 -46 -23 --start 2026-12-15T00 --end 2026-12-15T05 -f txt csv -o saida/texto
+sismom-subset -s eta -r 2026121500 -v pr --bbox -47 -24 -46 -23 --start 2026-12-15T00 --end 2026-12-15T05 -f txt csv -o saida/texto
 ```
 
 Gera (3 s):
@@ -891,7 +891,7 @@ eta_pr_1hr_2026121500_lat-24_-23_lon-47_-46_2026121500-2026121505.csv
 Cada ponto de grade vira um Feature com um valor por tempo nas propriedades.
 
 ```bash
-python3 sismom_subset.py -s mom-regional -r 2026121500 -v tos --bbox -38.5 -13.5 -38.0 -13.0 --start 2026-12-15T00 --end 2026-12-15T06 --step 3 -f geojson -o saida/web
+sismom-subset -s mom-regional -r 2026121500 -v tos --bbox -38.5 -13.5 -38.0 -13.0 --start 2026-12-15T00 --end 2026-12-15T06 --step 3 -f geojson -o saida/web
 ```
 
 Gera (4 s):
@@ -905,7 +905,7 @@ mom-regional_tos_Ohr_2026121500_lat-13.5_-13_lon-38.5_-38_2026121500-2026121503.
 _raw.bin na ordem (tempo, lat, lon) e um _raw.json com dimensões, coordenadas e undef.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v ps --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-15T03 -f bin --undef -999 -o saida/bin
+sismom-subset -s eta -r 2026121500 -v ps --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-15T03 -f bin --undef -999 -o saida/bin
 ```
 
 Gera (3 s):
@@ -920,7 +920,7 @@ eta_ps_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_raw.json
 Pasta _wms/ com COGs, XML, mapfile, configuração do GeoServer e publicar_geoserver.sh.
 
 ```bash
-python3 sismom_subset.py -s besm-atmos -r 2026121500 -v ta:day --levels 850 200 --bbox -80 -40 -30 10 --start 2026-12-16 --end 2026-12-18 -f wms -o saida/wms
+sismom-subset -s besm-atmos -r 2026121500 -v ta:day --levels 850 200 --bbox -80 -40 -30 10 --start 2026-12-16 --end 2026-12-18 -f wms -o saida/wms
 ```
 
 Gera (3 s):
@@ -937,7 +937,7 @@ besm_atmos_ta_day_2026121500.map
 Cada mapa tem título (variável, data, nível), escala de cores, costa, países e estados do Brasil.
 
 ```bash
-python3 sismom_subset.py -s besm-atmos -r 2026121500 -v pr:day --bbox -82 -56 -34 13 --start 2026-12-16 --end 2026-12-18 -f png -o saida/png
+sismom-subset -s besm-atmos -r 2026121500 -v pr:day --bbox -82 -56 -34 13 --start 2026-12-16 --end 2026-12-18 -f png -o saida/png
 ```
 
 Gera (6 s):
@@ -953,7 +953,7 @@ besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026121800_20261218
 Gera _geo.png + .pgw + .prj + .aux.xml por tempo/nível e uma _legenda.png por nível.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v ua --levels 850 --bbox -58 -34 -48 -22 --start 2026-12-15T00 --end 2026-12-15T06 -f pnggeo -o saida/png
+sismom-subset -s eta -r 2026121500 -v ua --levels 850 --bbox -58 -34 -48 -22 --start 2026-12-15T00 --end 2026-12-15T06 -f pnggeo -o saida/png
 ```
 
 Gera (5 s):
@@ -970,7 +970,7 @@ eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121506_20261215
 Com nc na lista, o NetCDF também fica na pasta.
 
 ```bash
-python3 sismom_subset.py -s eta -r 2026121500 -v tas pr --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-15T02 -f nc grads csv -o saida/varios
+sismom-subset -s eta -r 2026121500 -v tas pr --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-15T02 -f nc grads csv -o saida/varios
 ```
 
 Gera (3 s):
@@ -982,14 +982,14 @@ eta_pr_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121502.bin
 ... e mais 5 arquivo(s)
 ```
 
-## Conversão de NetCDF existentes (`sismom_convert.py`)
+## Conversão de NetCDF existentes (`sismom-convert`)
 
 ### Converter um NetCDF que já existe para COG e XML
 
-sismom_convert.py aceita qualquer NetCDF CF em grade lat/lon, inclusive recortes antigos.
+O sismom-convert aceita qualquer NetCDF CF em grade lat/lon, inclusive recortes antigos.
 
 ```bash
-python3 sismom_convert.py saida/eta/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc --to cog xml -o saida/convertidos
+sismom-convert saida/eta/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc --to cog xml -o saida/convertidos
 ```
 
 Gera (1 s):
@@ -1006,7 +1006,7 @@ eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600_2026121502_co
 Aceita vários arquivos (curinga no Linux).
 
 ```bash
-python3 sismom_convert.py saida/besm/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc --to grads --undef=-9.99e8 -o saida/convertidos
+sismom-convert saida/besm/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc --to grads --undef=-9.99e8 -o saida/convertidos
 ```
 
 Gera (0 s):

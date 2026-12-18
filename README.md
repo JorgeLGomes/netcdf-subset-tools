@@ -9,7 +9,7 @@ Script de linha de comando que recorta por **área, período e nível** os NetCD
 | Caminho | Conteúdo |
 |---|---|
 | `netcdf_subset_tools/` | pacote Python: `subset.py` (recorte e conversão), `converter.py` (conversão de NetCDF que já existem), `sources.yaml` (cadastro das fontes: Eta, BESM atmosfera, BESM oceano, MOM regional) e `contornos.json.gz` (costa, fronteiras e estados do Brasil, Natural Earth 1:50 m, domínio público, para os mapas PNG) |
-| `sismom_subset.py`, `sismom_convert.py` | atalhos para rodar da pasta do repositório sem instalar (`python sismom_subset.py ...`) |
+| `sismom_subset.py`, `sismom_convert.py` | atalhos para rodar da pasta do repositório sem instalar (`sismom-subset ...`) |
 | `pyproject.toml` | empacotamento para o pip (comandos `sismom-subset` e `sismom-convert`) |
 | `exemplos.sh`, `exemplos.bat` | roteiro com 21 exemplos de extração e conversão |
 | `docs/` | manual e lista de níveis (Markdown, HTML e PDF); `docs/build.sh` regenera o HTML e o PDF |
@@ -30,7 +30,7 @@ Isso instala as dependências e cria os comandos `sismom-subset` (recorte) e `si
 pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
 ```
 
-Para uma versão específica, acrescente a tag (`...netcdf-subset-tools@v1.11`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.11-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
+Para uma versão específica, acrescente a tag (`...netcdf-subset-tools@v1.11.1`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.11.1-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
 
 Depois de instalar:
 
@@ -40,7 +40,7 @@ sismom-subset --list-sources
 sismom-convert recorte.nc --to grads tif
 ```
 
-Sem instalar, rode da pasta do repositório: `pip install -r requirements.txt` e depois `python sismom_subset.py ...` ou `python sismom_convert.py ...`. Nos exemplos deste README e do manual, `python sismom_subset.py` e `sismom-subset` são equivalentes.
+Sem instalar, rode da pasta do repositório: `pip install -r requirements.txt` e depois `python sismom_subset.py ...` ou `python sismom_convert.py ...`. Os exemplos deste README e do manual usam `sismom-subset` e `sismom-convert`; sem instalar, troque por `python sismom_subset.py` e `python sismom_convert.py`, com as mesmas opções.
 
 ## Fontes cadastradas
 
@@ -60,32 +60,32 @@ Sem argumentos, o script abre um **modo interativo**: você escolhe a fonte, a r
 O manual completo está em [`docs/manual.pdf`](docs/manual.pdf) e [`docs/manual.html`](docs/manual.html), e a lista de níveis de cada arquivo em [`docs/niveis.pdf`](docs/niveis.pdf). O roteiro `exemplos.sh` (Linux/macOS) ou `exemplos.bat` (Windows) roda 21 exemplos de extração e conversão e grava tudo em `saida/`.
 
 ```bash
-python sismom_subset.py
+sismom-subset
 ```
 
 Pela linha de comando:
 
 ```bash
-python sismom_subset.py --list-sources
-python sismom_subset.py -s eta --list-runs
-python sismom_subset.py -s besm-atmos -r 2026-12-15 --list-vars
-python sismom_subset.py -s eta --list-vars -l          # com nome longo e unidade
-python sismom_subset.py -s besm-ocean --list-levels    # níveis de todos os arquivos
-python sismom_subset.py -s besm-atmos --var ta:day --info
+sismom-subset --list-sources
+sismom-subset -s eta --list-runs
+sismom-subset -s besm-atmos -r 2026-12-15 --list-vars
+sismom-subset -s eta --list-vars -l          # com nome longo e unidade
+sismom-subset -s besm-ocean --list-levels    # níveis de todos os arquivos
+sismom-subset -s besm-atmos --var ta:day --info
 
 # Eta: temperatura a 2 m, região de SP, 1 a cada 3 h no primeiro dia
-python sismom_subset.py -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 \
+sismom-subset -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 \
     --start 2026-12-15T00 --end 2026-12-16T00 --step 3
 
 # BESM atmosfera: temperatura e precipitação diárias, 850 e 200 hPa
-python sismom_subset.py -s besm-atmos --var ta:day pr:day --levels 850 200 \
+sismom-subset -s besm-atmos --var ta:day pr:day --levels 850 200 \
     --bbox -80 -40 -30 10 -o saida/
 
 # Oceano global: temperatura até 100 m de profundidade
-python sismom_subset.py -s besm-ocean --var thetao --bbox -50 -30 -30 -10 --level-range 0 100
+sismom-subset -s besm-ocean --var thetao --bbox -50 -30 -30 -10 --level-range 0 100
 
 # MOM regional: série num ponto
-python sismom_subset.py -s mom-regional --var thetao --point -38.4 -13.1 --level-range 0 100 \
+sismom-subset -s mom-regional --var thetao --point -38.4 -13.1 --level-range 0 100 \
     --start 2026-12-15 --end 2026-12-16
 ```
 
@@ -128,22 +128,22 @@ O script só lê NetCDF4/HDF5. As rodadas antigas com outro formato (por exemplo
 
 ## Conversão de formatos
 
-A conversão está embutida no `sismom_subset.py`: com `-f`, a saída já sai no formato pedido (sem `nc` na lista, o NetCDF intermediário nem aparece na pasta). Com uma variável, a extensão do `-o` (`.tif`, `.csv`, `.ctl`...) já escolhe o formato. Formatos: `grads` (.ctl + .bin), `bin` (binário bruto + .json), `tif` (GeoTIFF), `cog` (Cloud Optimized GeoTIFF), `asc` (Esri ASCII Grid + `.aux.xml`), `txt` (ASCII com cabeçalho completo da grade), `csv` (grade em linhas `#` no cabeçalho; `--csv-sem-cabecalho` desliga), `geojson` (com `bbox`, `crs` e descrição da grade), `xml` (metadados ISO 19139), `wms`, `png` (mapa com título, escala de cores, costa, países e estados) e `pnggeo` (PNG georreferenciado com `.pgw`/`.prj` para GIS e mapas web).
+A conversão está embutida no `sismom-subset`: com `-f`, a saída já sai no formato pedido (sem `nc` na lista, o NetCDF intermediário nem aparece na pasta). Com uma variável, a extensão do `-o` (`.tif`, `.csv`, `.ctl`...) já escolhe o formato. Formatos: `grads` (.ctl + .bin), `bin` (binário bruto + .json), `tif` (GeoTIFF), `cog` (Cloud Optimized GeoTIFF), `asc` (Esri ASCII Grid + `.aux.xml`), `txt` (ASCII com cabeçalho completo da grade), `csv` (grade em linhas `#` no cabeçalho; `--csv-sem-cabecalho` desliga), `geojson` (com `bbox`, `crs` e descrição da grade), `xml` (metadados ISO 19139), `wms`, `png` (mapa com título, escala de cores, costa, países e estados) e `pnggeo` (PNG georreferenciado com `.pgw`/`.prj` para GIS e mapas web).
 
 `tif`, `cog`, `asc`, `xml`, `wms`, `png` e `pnggeo` geram **uma imagem por tempo e nível** (`..._2026121600_850.tif`).
 
 O formato `wms` gera uma pasta pronta para publicar como WMS com as dimensões `TIME` e `ELEVATION`. A pasta traz os COGs, um XML ISO 19139 por imagem, o mapfile do MapServer (com uma camada por nível para clientes sem `ELEVATION`) e a configuração de ImageMosaic, o SLD e o script `publicar_geoserver.sh` do GeoServer. O pacote foi testado no MapServer 8.0.1 e no GeoServer 2.26.2.
 
-O `sismom_convert.py` (comando `sismom-convert`, quando instalado via pip) faz a mesma conversão sobre NetCDF que já existem. Como biblioteca: `from netcdf_subset_tools import convert`.
+O `sismom-convert` (ou `python sismom_convert.py`, sem instalar) faz a mesma conversão sobre NetCDF que já existem. Como biblioteca: `from netcdf_subset_tools import convert`.
 
 ```bash
 # direto no recorte (sem "nc" na lista, o .nc intermediário é apagado)
-python sismom_subset.py -s eta --var tas --bbox -48 -25 -44 -21 --start 2026-12-15 --end 2026-12-16 -f grads tif
+sismom-subset -s eta --var tas --bbox -48 -25 -44 -21 --start 2026-12-15 --end 2026-12-16 -f grads tif
 
 # pacote WMS (MapServer/GeoServer) com 2 níveis e 3 dias
-python sismom_subset.py -s besm-atmos --var ta:day --levels 850 200 --bbox -80 -40 -30 10 \
+sismom-subset -s besm-atmos --var ta:day --levels 850 200 --bbox -80 -40 -30 10 \
     --start 2026-12-16 --end 2026-12-18 -f wms -o web/
 
 # sozinho, sobre qualquer NetCDF lat/lon
-python sismom_convert.py recorte.nc --to cog xml -o saida/
+sismom-convert recorte.nc --to cog xml -o saida/
 ```

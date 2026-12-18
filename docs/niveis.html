@@ -4,8 +4,9 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>N��veis verticais ��� SisMOM</title>
+  <title>Níveis verticais dos arquivos do SisMOM</title>
   <style>
+
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
 div.columns{display: flex; gap: min(4vw, 1.5em);}
@@ -21,8 +22,9 @@ vertical-align: middle;
 }
 .display.math{display: block; text-align: center; margin: 0.5rem auto;}
 
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -51,89 +53,40 @@ color: #aaaaaa;
 }
 pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
 div.sourceCode
-{ }
+{ background-color: #f8f8f8; }
 @media screen {
 pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
-code span.al { color: #ff0000; font-weight: bold; } 
-code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
-code span.at { color: #7d9029; } 
-code span.bn { color: #40a070; } 
-code span.bu { color: #008000; } 
-code span.cf { color: #007020; font-weight: bold; } 
-code span.ch { color: #4070a0; } 
-code span.cn { color: #880000; } 
-code span.co { color: #60a0b0; font-style: italic; } 
-code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
-code span.do { color: #ba2121; font-style: italic; } 
-code span.dt { color: #902000; } 
-code span.dv { color: #40a070; } 
-code span.er { color: #ff0000; font-weight: bold; } 
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
 code span.ex { } 
-code span.fl { color: #40a070; } 
-code span.fu { color: #06287e; } 
-code span.im { color: #008000; font-weight: bold; } 
-code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
-code span.kw { color: #007020; font-weight: bold; } 
-code span.op { color: #666666; } 
-code span.ot { color: #007020; } 
-code span.pp { color: #bc7a00; } 
-code span.sc { color: #4070a0; } 
-code span.ss { color: #bb6688; } 
-code span.st { color: #4070a0; } 
-code span.va { color: #19177c; } 
-code span.vs { color: #4070a0; } 
-code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
 </style>
-  <style type="text/css">:root{--ink:#1d2530;--muted:#5b6675;--accent:#0b5cad;--bg-code:#f4f6f9;--line:#dfe3e8}
-html{font-size:15px}
-body{font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;color:var(--ink);line-height:1.6;max-width:880px;margin:0 auto;padding:2.5rem 1.5rem 4rem;background:#fff}
-header#title-block-header{border-bottom:3px solid var(--accent);padding-bottom:1.2rem;margin-bottom:1.5rem}
-h1.title{font-size:2.1rem;margin:0 0 .3rem;letter-spacing:-.01em}
-p.subtitle{font-size:1.15rem;color:var(--muted);margin:.2rem 0}
-p.date{color:var(--muted);font-size:.9rem;margin:.4rem 0 0}
-h1{font-size:1.6rem;margin:2.6rem 0 .8rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
-h2{font-size:1.2rem;margin:1.8rem 0 .6rem}
-h1 .header-section-number,h2 .header-section-number{color:var(--accent);margin-right:.5rem}
-a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
-code{font-family:"JetBrains Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;font-size:.86em;background:var(--bg-code);padding:.08em .32em;border-radius:4px}
-pre{background:var(--bg-code);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:.8rem 1rem;overflow-x:auto;line-height:1.45}
-pre code{background:none;padding:0;font-size:.8rem;white-space:pre}
-div.sourceCode{margin:1rem 0}
-pre.text, div.sourceCode:has(> pre.text) pre{border-left-color:#7a8796;background:#fafbfc}
-table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.9rem}
-th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
-th{background:#eef3f9;font-weight:600}
-tbody tr:nth-child(even){background:#fafbfc}
-nav#TOC{background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:1rem 1.4rem;margin:1.5rem 0 2rem}
-nav#TOC::before{content:"Sumário";display:block;font-weight:700;font-size:1.05rem;margin-bottom:.4rem}
-nav#TOC ul{list-style:none;padding-left:1rem;margin:.2rem 0} nav#TOC>ul{padding-left:0}
-nav#TOC li{margin:.15rem 0}
-div.dica,div.nota{border-radius:8px;padding:.7rem 1rem;margin:1.2rem 0}
-div.dica{background:#eaf6ee;border:1px solid #b9dfc6}
-div.nota{background:#fff7e6;border:1px solid #f0d9a6}
-div.dica p,div.nota p{margin:.2rem 0}
-@media (max-width:640px){html{font-size:14px}body{padding:1.2rem .9rem}}
-@page{size:A4;margin:18mm 16mm 20mm;
-@bottom-right{content:counter(page) " / " counter(pages);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}
-@bottom-left{content:string(doctitle);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}}
-@page:first{@bottom-left{content:none}@bottom-right{content:none}}
-@media print{
-html{font-size:10.5pt} body{max-width:none;padding:0}
-h1{margin-top:1.6rem}
-header#title-block-header + nav#TOC{page-break-after:always}
-pre,table,div.dica,div.nota{page-break-inside:avoid;break-inside:avoid}
-h1,h2{page-break-after:avoid;break-after:avoid}
-pre code{font-size:7.6pt;white-space:pre-wrap;word-break:break-all}
-nav#TOC a::after{content:leader('.') target-counter(attr(href), page);color:#5b6675}
-nav#TOC a{color:var(--ink)}
-}
-pre > code.sourceCode > span{display:inline;text-indent:0;padding-left:0;line-height:1.45}
-pre > code.sourceCode{white-space:pre}
-div.sourceCode{background:none;overflow:visible}
-@media print{div.sourceCode{break-inside:avoid;page-break-inside:avoid} pre > code.sourceCode{white-space:pre-wrap}}
-h1.title{string-set:doctitle content()}
-</style>
+  <style type="text/css">:root{--ink:#1d2530;--muted:#5b6675;--accent:#0b5cad;--bg-code:#f4f6f9;--line:#dfe3e8}html{font-size:15px}body{font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;color:var(--ink);line-height:1.6;max-width:880px;margin:0 auto;padding:2.5rem 1.5rem 4rem;background:#fff}header#title-block-header{border-bottom:3px solid var(--accent);padding-bottom:1.2rem;margin-bottom:1.5rem}h1.title{font-size:2.1rem;margin:0 0 .3rem;letter-spacing:-.01em}p.subtitle{font-size:1.15rem;color:var(--muted);margin:.2rem 0}p.date{color:var(--muted);font-size:.9rem;margin:.4rem 0 0}h1{font-size:1.6rem;margin:2.6rem 0 .8rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}h2{font-size:1.2rem;margin:1.8rem 0 .6rem}h1 .header-section-number,h2 .header-section-number{color:var(--accent);margin-right:.5rem}a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}code{font-family:"JetBrains Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;font-size:.86em;background:var(--bg-code);padding:.08em .32em;border-radius:4px}pre{background:var(--bg-code);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:.8rem 1rem;overflow-x:auto;line-height:1.45}pre code{background:none;padding:0;font-size:.8rem;white-space:pre}div.sourceCode{margin:1rem 0}pre.text, div.sourceCode:has(> pre.text) pre{border-left-color:#7a8796;background:#fafbfc}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.9rem}th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}th{background:#eef3f9;font-weight:600}tbody tr:nth-child(even){background:#fafbfc}nav#TOC{background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:1rem 1.4rem;margin:1.5rem 0 2rem}nav#TOC::before{content:"Sumário";display:block;font-weight:700;font-size:1.05rem;margin-bottom:.4rem}nav#TOC ul{list-style:none;padding-left:1rem;margin:.2rem 0} nav#TOC>ul{padding-left:0}nav#TOC li{margin:.15rem 0}div.dica,div.nota{border-radius:8px;padding:.7rem 1rem;margin:1.2rem 0}div.dica{background:#eaf6ee;border:1px solid #b9dfc6}div.nota{background:#fff7e6;border:1px solid #f0d9a6}div.dica p,div.nota p{margin:.2rem 0}@media (max-width:640px){html{font-size:14px}body{padding:1.2rem .9rem}}@page{size:A4;margin:18mm 16mm 20mm;@bottom-right{content:counter(page) " / " counter(pages);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}@bottom-left{content:string(doctitle);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}}@page:first{@bottom-left{content:none}@bottom-right{content:none}}@media print{html{font-size:10.5pt} body{max-width:none;padding:0}h1{margin-top:1.6rem}header#title-block-header + nav#TOC{page-break-after:always}pre,table,div.dica,div.nota{page-break-inside:avoid;break-inside:avoid}h1,h2{page-break-after:avoid;break-after:avoid}pre code{font-size:7.6pt;white-space:pre-wrap;word-break:break-all}nav#TOC a::after{content:leader('.') target-counter(attr(href), page);color:#5b6675}nav#TOC a{color:var(--ink)}}pre > code.sourceCode > span{display:inline;text-indent:0;padding-left:0;line-height:1.45}pre > code.sourceCode{white-space:pre}div.sourceCode{background:none;overflow:visible}@media print{div.sourceCode{break-inside:avoid;page-break-inside:avoid} pre > code.sourceCode{white-space:pre-wrap}}h1.title{string-set:doctitle content()}</style>
 </head>
 <body>
 <header id="title-block-header">
@@ -146,13 +99,31 @@ arquivos NetCDF</p>
 <ul>
 <li><a href="#resumo" id="toc-resumo"><span class="toc-section-number">1</span> Resumo</a></li>
 <li><a href="#eta-regional-atmosfera-eta" id="toc-eta-regional-atmosfera-eta"><span class="toc-section-number">2</span> Eta regional (atmosfera)
-(<code>eta</code>)</a></li>
+(<code>eta</code>)</a>
+<ul>
+<li><a href="#lev-air_pressure-hpa-22-níveis" id="toc-lev-air_pressure-hpa-22-níveis"><span class="toc-section-number">2.1</span> <code>lev</code>: air_pressure
+(hPa), 22 níveis</a></li>
+</ul></li>
 <li><a href="#besm-global-atmosfera-besm-atmos" id="toc-besm-global-atmosfera-besm-atmos"><span class="toc-section-number">3</span> BESM global — atmosfera
-(<code>besm-atmos</code>)</a></li>
+(<code>besm-atmos</code>)</a>
+<ul>
+<li><a href="#lev-air_pressure-hpa-18-níveis" id="toc-lev-air_pressure-hpa-18-níveis"><span class="toc-section-number">3.1</span> <code>lev</code>: air_pressure
+(hPa), 18 níveis</a></li>
+</ul></li>
 <li><a href="#besm-global-oceano-e-gelo-marinho-besm-ocean" id="toc-besm-global-oceano-e-gelo-marinho-besm-ocean"><span class="toc-section-number">4</span> BESM global — oceano e gelo marinho
-(<code>besm-ocean</code>)</a></li>
+(<code>besm-ocean</code>)</a>
+<ul>
+<li><a href="#ct-ice-thickness-category-bounds-meters-5-níveis" id="toc-ct-ice-thickness-category-bounds-meters-5-níveis"><span class="toc-section-number">4.1</span> <code>ct</code>: Ice thickness
+category bounds (meters), 5 níveis</a></li>
+<li><a href="#z_l-depth-at-cell-center-meters-50-níveis" id="toc-z_l-depth-at-cell-center-meters-50-níveis"><span class="toc-section-number">4.2</span> <code>z_l</code>: Depth at cell
+center (meters), 50 níveis</a></li>
+</ul></li>
 <li><a href="#mom6-regional-oceano-mom-regional" id="toc-mom6-regional-oceano-mom-regional"><span class="toc-section-number">5</span> MOM6 regional — oceano
-(<code>mom-regional</code>)</a></li>
+(<code>mom-regional</code>)</a>
+<ul>
+<li><a href="#z_l-depth-at-cell-center-meters-75-níveis" id="toc-z_l-depth-at-cell-center-meters-75-níveis"><span class="toc-section-number">5.1</span> <code>z_l</code>: Depth at cell
+center (meters), 75 níveis</a></li>
+</ul></li>
 <li><a href="#como-consultar-pelo-script" id="toc-como-consultar-pelo-script"><span class="toc-section-number">6</span> Como consultar pelo script</a></li>
 </ul>
 </nav>
@@ -167,7 +138,7 @@ arquivos NetCDF</p>
 <col style="width: 16%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>Fonte</th>
 <th>Coordenada vertical</th>
 <th>Unidade</th>
@@ -177,7 +148,7 @@ arquivos NetCDF</p>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td><code>eta</code></td>
 <td><code>lev</code> (air_pressure)</td>
 <td>hPa</td>
@@ -185,7 +156,7 @@ arquivos NetCDF</p>
 <td>1020 a 50</td>
 <td>8</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>besm-atmos</code></td>
 <td><code>lev</code> (air_pressure)</td>
 <td>hPa</td>
@@ -193,7 +164,7 @@ arquivos NetCDF</p>
 <td>1000 a 3</td>
 <td>26</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>besm-ocean</code></td>
 <td><code>ct</code> (Ice thickness category bounds)</td>
 <td>meters</td>
@@ -201,7 +172,7 @@ arquivos NetCDF</p>
 <td>1e-10 a 1.1</td>
 <td>1</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>besm-ocean</code></td>
 <td><code>z_l</code> (Depth at cell center)</td>
 <td>meters</td>
@@ -209,7 +180,7 @@ arquivos NetCDF</p>
 <td>5 a 5316.569</td>
 <td>4</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>mom-regional</code></td>
 <td><code>z_l</code> (Depth at cell center)</td>
 <td>meters</td>
@@ -229,7 +200,7 @@ aplica.</p>
 <p><strong>Valores, na ordem do arquivo:</strong></p>
 <table>
 <thead>
-<tr class="header">
+<tr>
 <th>1</th>
 <th>2</th>
 <th>3</th>
@@ -241,7 +212,7 @@ aplica.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>1020</td>
 <td>1000</td>
 <td>950</td>
@@ -251,7 +222,7 @@ aplica.</p>
 <td>800</td>
 <td>750</td>
 </tr>
-<tr class="even">
+<tr>
 <td>700</td>
 <td>650</td>
 <td>600</td>
@@ -261,7 +232,7 @@ aplica.</p>
 <td>400</td>
 <td>350</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>300</td>
 <td>250</td>
 <td>200</td>
@@ -316,7 +287,7 @@ profundidade de cada camada.</p>
 <p><strong>Valores, na ordem do arquivo:</strong></p>
 <table>
 <thead>
-<tr class="header">
+<tr>
 <th>1</th>
 <th>2</th>
 <th>3</th>
@@ -328,7 +299,7 @@ profundidade de cada camada.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>1000</td>
 <td>925</td>
 <td>850</td>
@@ -338,7 +309,7 @@ profundidade de cada camada.</p>
 <td>400</td>
 <td>300</td>
 </tr>
-<tr class="even">
+<tr>
 <td>250</td>
 <td>200</td>
 <td>150</td>
@@ -348,7 +319,7 @@ profundidade de cada camada.</p>
 <td>30</td>
 <td>20</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>10</td>
 <td>3</td>
 <td></td>
@@ -435,7 +406,7 @@ category bounds (meters), 5 níveis</h2>
 <p><strong>Valores, na ordem do arquivo:</strong></p>
 <table>
 <thead>
-<tr class="header">
+<tr>
 <th>1</th>
 <th>2</th>
 <th>3</th>
@@ -447,7 +418,7 @@ category bounds (meters), 5 níveis</h2>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>1e-10</td>
 <td>0.1</td>
 <td>0.3</td>
@@ -478,7 +449,7 @@ center (meters), 50 níveis</h2>
 <col style="width: 12%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>1</th>
 <th>2</th>
 <th>3</th>
@@ -490,7 +461,7 @@ center (meters), 50 níveis</h2>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>5</td>
 <td>15</td>
 <td>25</td>
@@ -500,7 +471,7 @@ center (meters), 50 níveis</h2>
 <td>65</td>
 <td>75</td>
 </tr>
-<tr class="even">
+<tr>
 <td>85</td>
 <td>95</td>
 <td>105</td>
@@ -510,7 +481,7 @@ center (meters), 50 níveis</h2>
 <td>145</td>
 <td>155</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>165</td>
 <td>175</td>
 <td>185</td>
@@ -520,7 +491,7 @@ center (meters), 50 níveis</h2>
 <td>225.14</td>
 <td>236.542</td>
 </tr>
-<tr class="even">
+<tr>
 <td>251.293</td>
 <td>271.579</td>
 <td>299.517</td>
@@ -530,7 +501,7 @@ center (meters), 50 níveis</h2>
 <td>526.214</td>
 <td>619.929</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>731.143</td>
 <td>860.829</td>
 <td>1009.727</td>
@@ -540,7 +511,7 @@ center (meters), 50 níveis</h2>
 <td>1803.686</td>
 <td>2051.143</td>
 </tr>
-<tr class="even">
+<tr>
 <td>2317.072</td>
 <td>2600.499</td>
 <td>2900.233</td>
@@ -550,7 +521,7 @@ center (meters), 50 níveis</h2>
 <td>4231.579</td>
 <td>4588.436</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>4950.828</td>
 <td>5316.569</td>
 <td></td>
@@ -600,7 +571,7 @@ center (meters), 75 níveis</h2>
 <col style="width: 12%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th>1</th>
 <th>2</th>
 <th>3</th>
@@ -612,7 +583,7 @@ center (meters), 75 níveis</h2>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>1</td>
 <td>3</td>
 <td>5</td>
@@ -622,7 +593,7 @@ center (meters), 75 níveis</h2>
 <td>13.03</td>
 <td>15.055</td>
 </tr>
-<tr class="even">
+<tr>
 <td>17.095</td>
 <td>19.16</td>
 <td>21.255</td>
@@ -632,7 +603,7 @@ center (meters), 75 níveis</h2>
 <td>30.1</td>
 <td>32.49</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>34.985</td>
 <td>37.605</td>
 <td>40.375</td>
@@ -642,7 +613,7 @@ center (meters), 75 níveis</h2>
 <td>53.575</td>
 <td>57.61</td>
 </tr>
-<tr class="even">
+<tr>
 <td>62.05</td>
 <td>66.97</td>
 <td>72.455</td>
@@ -652,7 +623,7 @@ center (meters), 75 níveis</h2>
 <td>102.385</td>
 <td>112.63</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>124.385</td>
 <td>137.91</td>
 <td>153.51</td>
@@ -662,7 +633,7 @@ center (meters), 75 níveis</h2>
 <td>244.385</td>
 <td>276.605</td>
 </tr>
-<tr class="even">
+<tr>
 <td>313.765</td>
 <td>356.52</td>
 <td>405.565</td>
@@ -672,7 +643,7 @@ center (meters), 75 níveis</h2>
 <td>679.285</td>
 <td>770.665</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>872.5</td>
 <td>985.275</td>
 <td>1109.355</td>
@@ -682,7 +653,7 @@ center (meters), 75 níveis</h2>
 <td>1720.835</td>
 <td>1901.575</td>
 </tr>
-<tr class="even">
+<tr>
 <td>2092.53</td>
 <td>2292.985</td>
 <td>2502.125</td>
@@ -692,7 +663,7 @@ center (meters), 75 níveis</h2>
 <td>3407.26</td>
 <td>3646.055</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>3888.13</td>
 <td>4132.75</td>
 <td>4379.275</td>
@@ -702,7 +673,7 @@ center (meters), 75 níveis</h2>
 <td>5375.12</td>
 <td>5625.03</td>
 </tr>
-<tr class="even">
+<tr>
 <td>5875.005</td>
 <td>6125</td>
 <td>6375</td>
@@ -726,10 +697,10 @@ linha 2 os níveis 9–16, e assim por diante.</p>
 <code>zos:Ohr</code></p>
 <h1 data-number="6" id="como-consultar-pelo-script"><span class="header-section-number">6</span> Como consultar pelo script</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># todos os níveis de uma fonte e rodada</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">--list-levels</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">--list-levels</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># níveis (e demais metadados) de uma variável</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> sismom_subset.py <span class="at">-s</span> eta <span class="at">--var</span> ta <span class="at">--info</span></span></code></pre></div>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> ta <span class="at">--info</span></span></code></pre></div>
 <p>Para escolher níveis no recorte, use <code>--levels</code> (valores
 exatos) ou <code>--level-range MIN MAX</code>. Nos níveis com casas
 decimais, como os do MOM regional (9,005 m, 11,015 m…), o valor digitado

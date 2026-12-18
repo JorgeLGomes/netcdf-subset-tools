@@ -128,10 +128,10 @@ Coluna = posição dentro da linha; a linha 1 tem os níveis 1–8, a linha 2 os
 
 ```bash
 # todos os níveis de uma fonte e rodada
-python sismom_subset.py -s besm-ocean -r 2026121500 --list-levels
+sismom-subset -s besm-ocean -r 2026121500 --list-levels
 
 # níveis (e demais metadados) de uma variável
-python sismom_subset.py -s eta --var ta --info
+sismom-subset -s eta --var ta --info
 ```
 
 Para escolher níveis no recorte, use `--levels` (valores exatos) ou `--level-range MIN MAX`. Nos níveis com casas decimais, como os do MOM regional (9,005 m, 11,015 m...), o valor digitado pode diferir em até 0,01 do valor do arquivo. Por isso `--levels 1109.36` encontra o nível 1109,355 m. Para pegar uma faixa de profundidade, `--level-range` costuma ser mais prático.

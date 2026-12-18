@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Conversão de NetCDF (recortes do sismom_subset.py ou qualquer NetCDF CF em grade lat/lon)
-para formatos binários e GIS. O código da conversão fica em sismom_subset.py; este arquivo
+"""Conversão de NetCDF (recortes do sismom-subset ou qualquer NetCDF CF em grade lat/lon)
+para formatos binários e GIS. O código da conversão fica em subset.py; este arquivo
 é só a linha de comando para converter arquivos que já existem.
 
 Formatos de saída:
@@ -29,14 +29,18 @@ import sys
 import warnings
 
 from . import subset as _subset
-from .subset import DESCRIPTIONS, FORMATS, ConvertError, convert
+from .subset import DESCRIPTIONS, FORMATS, ConvertError, command_name, convert
 
 
 def main(argv=None):
+    name = command_name("sismom-convert")
     p = argparse.ArgumentParser(
+        prog=name,
         description="Converte NetCDF (lat/lon) para binário (GrADS, bruto) e formatos GIS.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="formatos:\n" + "\n".join(f"  {k:8s} {v}" for k, v in DESCRIPTIONS.items() if k != "nc"))
+        epilog="formatos:\n" + "\n".join(f"  {k:8s} {v}" for k, v in DESCRIPTIONS.items() if k != "nc")
+        + f"\n\nexemplos:\n  {name} recorte.nc --to grads tif csv\n  {name} saida/*.nc --to tif -o gis/"
+        + f"\n  {name} recorte.nc --to grads --undef=-9.99e8")
     p.add_argument("files", nargs="+", help="arquivo(s) NetCDF")
     p.add_argument("--to", "-t", nargs="+", required=True, choices=[x for x in FORMATS if x != "nc"],
                    metavar="FORMATO", help=" ".join(x for x in FORMATS if x != "nc"))

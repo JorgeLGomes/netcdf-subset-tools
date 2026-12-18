@@ -7,31 +7,32 @@ necessários de cada arquivo via HTTP Range, sem baixar o arquivo inteiro, e gra
 um NetCDF4 com o recorte.
 
 Exemplos:
-    python sismom_subset.py                      # modo interativo (menus)
-    python sismom_subset.py --list-sources
-    python sismom_subset.py --source eta --list-runs
-    python sismom_subset.py --source besm-atmos --run 2026121500 --list-vars
-    python sismom_subset.py --source eta --var ta --info
+    sismom-subset                       # modo interativo (menus)
+    sismom-subset --list-sources
+    sismom-subset --source eta --list-runs
+    sismom-subset --source besm-atmos --run 2026121500 --list-vars
+    sismom-subset --source eta --var ta --info
 
     # Eta: temperatura a 2 m sobre SP nas primeiras 24 h
-    python sismom_subset.py --source eta --run 2026121500 --var tas \\
+    sismom-subset --source eta --run 2026121500 --var tas \\
         --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-16T00
 
     # BESM atmosfera: vento em 850/200 hPa, saída diária (tabela "day")
-    python sismom_subset.py --source besm-atmos --var ua:day va:day \\
+    sismom-subset --source besm-atmos --var ua:day va:day \\
         --levels 850 200 --bbox -80 -40 -30 10 -o saida/
 
     # MOM regional: temperatura do mar até 100 m, ponto mais próximo
-    python sismom_subset.py --source mom-regional --var thetao \\
+    sismom-subset --source mom-regional --var thetao \\
         --point -38.4 -13.1 --level-range 0 100 --start 2026-12-15 --end 2026-12-20
 
 Listagens, metadados e o índice de blocos de cada arquivo ficam em cache em
 ~/.cache/sismom_subset (ou $SISMOM_CACHE); veja --no-cache, --refresh-cache e --clear-cache.
 Várias variáveis são processadas em paralelo (-j, padrão 4).
 
-Instalação: pip install "netcdf-subset-tools[all]"  (cria os comandos sismom-subset e
-            sismom-convert; o extra [gis] traz rasterio, para tif, cog, xml e wms, e o
-            [mapas] traz matplotlib, para png e pnggeo)
+Instalação: pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools"
+  cria os comandos sismom-subset e sismom-convert. O extra [gis] traz o rasterio (tif, cog,
+  xml e wms) e o [mapas], o matplotlib (png e pnggeo). Sem instalar, na pasta do repositório,
+  rode python sismom_subset.py com as mesmas opções.
 """
 from __future__ import annotations
 
@@ -2477,10 +2478,27 @@ def interactive(sources, a):
     return a
 
 
+def command_name(installed: str) -> str:
+    """Como o programa foi chamado, para o uso e os exemplos do --help: o comando instalado
+    pelo pip (sismom-subset), python sismom_subset.py ou python -m netcdf_subset_tools."""
+    arg0 = sys.argv[0] if sys.argv and sys.argv[0] else ""
+    base = os.path.basename(arg0)
+    if not base.endswith(".py"):
+        return installed
+    if os.path.dirname(os.path.abspath(arg0)) == os.path.dirname(os.path.abspath(__file__)):
+        mod = "netcdf_subset_tools" if base == "__main__.py" else f"netcdf_subset_tools.{base[:-3]}"
+        return f"python -m {mod}"
+    return f"python {base}"
+
+
 def main(argv=None):
+    name = command_name("sismom-subset")
+    epilog = re.sub(r"(?m)^(\s+)sismom-subset(?=\s)", lambda m: m.group(1) + name,
+                    __doc__.split("Exemplos:")[1])
     p = argparse.ArgumentParser(
+        prog=name,
         description="Recorta NetCDF do SisMOM/CPTEC direto do servidor, sem baixar o arquivo inteiro.",
-        formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("Exemplos:")[1])
+        formatter_class=argparse.RawDescriptionHelpFormatter, epilog=epilog)
     p.add_argument("--sources", default=DEFAULT_SOURCES, help="arquivo YAML de fontes (padrão: $SISMOM_SOURCES ou o sources.yaml do pacote)")
     p.add_argument("--source", "-s", help="fonte (modelo) cadastrada no YAML, ex.: eta")
     p.add_argument("--run", "-r", default="latest",
