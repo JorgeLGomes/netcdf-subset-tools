@@ -159,16 +159,17 @@ GIS)</a>
 <li><a href="#sozinho-sismom-convert" id="toc-sozinho-sismom-convert"><span class="toc-section-number">8.2</span> Sozinho:
 <code>sismom-convert</code></a></li>
 <li><a href="#como-biblioteca" id="toc-como-biblioteca"><span class="toc-section-number">8.3</span> Como biblioteca</a></li>
-<li><a href="#exemplo-de-.ctl-gerado" id="toc-exemplo-de-.ctl-gerado"><span class="toc-section-number">8.4</span> Exemplo de <code>.ctl</code>
+<li><a href="#abrir-no-grads" id="toc-abrir-no-grads"><span class="toc-section-number">8.4</span> Abrir no GrADS</a></li>
+<li><a href="#exemplo-de-.ctl-gerado" id="toc-exemplo-de-.ctl-gerado"><span class="toc-section-number">8.5</span> Exemplo de <code>.ctl</code>
 gerado</a></li>
-<li><a href="#ascii-csv-e-geojson-com-informações-da-grade" id="toc-ascii-csv-e-geojson-com-informações-da-grade"><span class="toc-section-number">8.5</span> ASCII, CSV e GeoJSON com
+<li><a href="#ascii-csv-e-geojson-com-informações-da-grade" id="toc-ascii-csv-e-geojson-com-informações-da-grade"><span class="toc-section-number">8.6</span> ASCII, CSV e GeoJSON com
 informações da grade</a></li>
-<li><a href="#publicação-em-wms-mapserver-e-geoserver" id="toc-publicação-em-wms-mapserver-e-geoserver"><span class="toc-section-number">8.6</span> Publicação em WMS (MapServer e
+<li><a href="#publicação-em-wms-mapserver-e-geoserver" id="toc-publicação-em-wms-mapserver-e-geoserver"><span class="toc-section-number">8.7</span> Publicação em WMS (MapServer e
 GeoServer)</a></li>
-<li><a href="#metadados-xml-iso-19139" id="toc-metadados-xml-iso-19139"><span class="toc-section-number">8.7</span> Metadados XML (ISO 19139)</a></li>
-<li><a href="#mapas-png" id="toc-mapas-png"><span class="toc-section-number">8.8</span> Mapas PNG</a></li>
-<li><a href="#detalhes-e-limitações" id="toc-detalhes-e-limitações"><span class="toc-section-number">8.9</span> Detalhes e limitações</a></li>
-<li><a href="#validação" id="toc-validação"><span class="toc-section-number">8.10</span> Validação</a></li>
+<li><a href="#metadados-xml-iso-19139" id="toc-metadados-xml-iso-19139"><span class="toc-section-number">8.8</span> Metadados XML (ISO 19139)</a></li>
+<li><a href="#mapas-png" id="toc-mapas-png"><span class="toc-section-number">8.9</span> Mapas PNG</a></li>
+<li><a href="#detalhes-e-limitações" id="toc-detalhes-e-limitações"><span class="toc-section-number">8.10</span> Detalhes e limitações</a></li>
+<li><a href="#validação" id="toc-validação"><span class="toc-section-number">8.11</span> Validação</a></li>
 </ul></li>
 <li><a href="#roteiro-de-exemplos-de-extração-e-conversão" id="toc-roteiro-de-exemplos-de-extração-e-conversão"><span class="toc-section-number">9</span> Roteiro de exemplos de extração e
 conversão</a>
@@ -1212,7 +1213,13 @@ binários, <code>-9999</code> nos rasters e vazio no CSV)</td>
 <div class="sourceCode" id="cb31"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> netcdf_subset_tools <span class="im">import</span> convert   <span class="co"># pacote instalado via pip</span></span>
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="co"># ou, na pasta do repositório sem instalar: from sismom_subset import convert</span></span>
 <span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>arquivos <span class="op">=</span> convert(<span class="st">&quot;recorte.nc&quot;</span>, [<span class="st">&quot;grads&quot;</span>, <span class="st">&quot;tif&quot;</span>], out_dir<span class="op">=</span><span class="st">&quot;saida&quot;</span>)</span></code></pre></div>
-<h2 data-number="8.4" id="exemplo-de-.ctl-gerado"><span class="header-section-number">8.4</span> Exemplo de <code>.ctl</code>
+<h2 data-number="8.4" id="abrir-no-grads"><span class="header-section-number">8.4</span> Abrir no GrADS</h2>
+<p>O NetCDF (<code>.nc</code>) abre no GrADS com <code>sdfopen</code>
+(por exemplo, <code>sdfopen eta_pr_..._acum24h.nc</code>), e não com
+<code>open</code>, que espera um descritor <code>.ctl</code>. Com
+<code>-f grads</code>, o recorte já sai como <code>.ctl</code> +
+<code>.bin</code>, que abre com <code>open</code>.</p>
+<h2 data-number="8.5" id="exemplo-de-.ctl-gerado"><span class="header-section-number">8.5</span> Exemplo de <code>.ctl</code>
 gerado</h2>
 <p>BESM, <code>ta</code> diária em 850 e 200 hPa:</p>
 <pre class="text"><code>dset ^besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2027011500.bin
@@ -1234,7 +1241,7 @@ uniformes usam <code>levels</code>, e o <code>zdef</code> sempre lista
 os níveis explicitamente. Campos fixos
 (<code>fx</code>/<code>Ofx</code>) recebem um <code>tdef</code> fictício
 de um passo.</p>
-<h2 data-number="8.5" id="ascii-csv-e-geojson-com-informações-da-grade"><span class="header-section-number">8.5</span> ASCII, CSV e GeoJSON com
+<h2 data-number="8.6" id="ascii-csv-e-geojson-com-informações-da-grade"><span class="header-section-number">8.6</span> ASCII, CSV e GeoJSON com
 informações da grade</h2>
 <p><strong><code>txt</code> (ASCII com cabeçalho completo).</strong> Um
 arquivo por variável. O cabeçalho, em linhas iniciadas por
@@ -1313,7 +1320,7 @@ níveis e a lista das chaves de cada valor:</p>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;dx&quot;</span><span class="fu">:</span> <span class="fl">0.1</span><span class="fu">,</span> <span class="dt">&quot;dy&quot;</span><span class="fu">:</span> <span class="fl">0.1</span><span class="fu">,</span> <span class="dt">&quot;grade_regular&quot;</span><span class="fu">:</span> <span class="kw">true</span><span class="fu">,</span></span>
 <span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;tempos&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;n&quot;</span><span class="fu">:</span> <span class="dv">9</span><span class="fu">,</span> <span class="dt">&quot;inicio&quot;</span><span class="fu">:</span> <span class="st">&quot;2026-12-15T00:00:00&quot;</span><span class="fu">,</span> <span class="dt">&quot;fim&quot;</span><span class="fu">:</span> <span class="st">&quot;2026-12-16T00:00:00&quot;</span><span class="fu">,</span> <span class="dt">&quot;passo&quot;</span><span class="fu">:</span> <span class="st">&quot;3hr&quot;</span><span class="fu">},</span></span>
 <span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;chaves&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;2026121500&quot;</span><span class="ot">,</span> <span class="st">&quot;2026121503&quot;</span><span class="ot">,</span> <span class="er">...</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
-<h2 data-number="8.6" id="publicação-em-wms-mapserver-e-geoserver"><span class="header-section-number">8.6</span> Publicação em WMS (MapServer e
+<h2 data-number="8.7" id="publicação-em-wms-mapserver-e-geoserver"><span class="header-section-number">8.7</span> Publicação em WMS (MapServer e
 GeoServer)</h2>
 <p>Com <code>-f wms</code>, cada variável ganha uma pasta
 <code>..._wms/</code> pronta para virar uma camada WMS com
@@ -1369,7 +1376,7 @@ atmosfera e a menor profundidade no oceano. Recomenda-se iniciar o
 GeoServer com <code>-Duser.timezone=GMT</code>.</p>
 <pre class="text"><code>http://SEU_GEOSERVER/geoserver/sismom/wms?SERVICE=WMS&amp;REQUEST=GetMap
     &amp;LAYERS=sismom:besm_atmos_ta_day_2026121500&amp;TIME=2026-12-17T00:00:00Z&amp;ELEVATION=200&amp;...</code></pre>
-<h2 data-number="8.7" id="metadados-xml-iso-19139"><span class="header-section-number">8.7</span> Metadados XML (ISO 19139)</h2>
+<h2 data-number="8.8" id="metadados-xml-iso-19139"><span class="header-section-number">8.8</span> Metadados XML (ISO 19139)</h2>
 <p>O formato <code>xml</code>, e a pasta <code>metadados/</code> do
 pacote <code>wms</code>, trazem um arquivo ISO 19115/19139 por imagem,
 que pode ser importado em catálogos como o GeoNetwork. Cada arquivo
@@ -1379,7 +1386,7 @@ licença e as palavras-chave. Também descreve o CRS (EPSG:4326), a grade
 (colunas, linhas e resolução), a extensão geográfica, o instante de
 tempo, o nível vertical, o mínimo e o máximo da imagem e o endereço do
 arquivo de origem no servidor.</p>
-<h2 data-number="8.8" id="mapas-png"><span class="header-section-number">8.8</span> Mapas PNG</h2>
+<h2 data-number="8.9" id="mapas-png"><span class="header-section-number">8.9</span> Mapas PNG</h2>
 <p>O formato <code>png</code> gera um mapa por tempo e nível, pronto
 para relatórios e apresentações:</p>
 <ul>
@@ -1412,7 +1419,7 @@ os limites do <code>.pgw</code>. A <code>_legenda.png</code> de cada
 nível traz a escala de cores.</p>
 <p>Num recorte de um ponto só (<code>--point</code>), não há mapa a
 desenhar: use <code>csv</code> ou <code>txt</code>.</p>
-<h3 data-number="8.8.1" id="escalas-das-figuras-operacionais"><span class="header-section-number">8.8.1</span> Escalas das figuras
+<h3 data-number="8.9.1" id="escalas-das-figuras-operacionais"><span class="header-section-number">8.9.1</span> Escalas das figuras
 operacionais</h3>
 <p>Desde a versão 1.16, os <code>png</code> e <code>pnggeo</code> usam
 as escalas de cores das figuras operacionais do SisMOM. Os níveis e as
@@ -1522,7 +1529,7 @@ corrente, prontas para quando essas variáveis forem recortadas.</p>
 <code>sismom-convert</code>) volta à escala automática, ajustada aos
 valores do recorte, o que pode ser melhor para ver detalhes de uma área
 pequena.</p>
-<h2 data-number="8.9" id="detalhes-e-limitações"><span class="header-section-number">8.9</span> Detalhes e limitações</h2>
+<h2 data-number="8.10" id="detalhes-e-limitações"><span class="header-section-number">8.10</span> Detalhes e limitações</h2>
 <ul>
 <li><strong>Grade regular nos rasters:</strong> GeoTIFF e ASCII Grid
 exigem espaçamento constante. Quando a latitude não é uniforme, como na
@@ -1548,7 +1555,7 @@ combinação de tempo e nível. Um pedido de 31 dias × 2 níveis gera 62
 imagens. Use <code>--step</code> e <code>--levels</code> para controlar
 a quantidade.</li>
 </ul>
-<h2 data-number="8.10" id="validação"><span class="header-section-number">8.10</span> Validação</h2>
+<h2 data-number="8.11" id="validação"><span class="header-section-number">8.11</span> Validação</h2>
 <p>As conversões foram conferidas com ferramentas independentes em
 recortes das quatro fontes. O conteúdo do <code>txt</code> e dos
 <code>.asc</code> (lidos pelo GDAL, com os metadados do

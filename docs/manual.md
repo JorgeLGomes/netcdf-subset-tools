@@ -570,6 +570,10 @@ from netcdf_subset_tools import convert   # pacote instalado via pip
 arquivos = convert("recorte.nc", ["grads", "tif"], out_dir="saida")
 ```
 
+## Abrir no GrADS
+
+O NetCDF (`.nc`) abre no GrADS com `sdfopen` (por exemplo, `sdfopen eta_pr_..._acum24h.nc`), e não com `open`, que espera um descritor `.ctl`. Com `-f grads`, o recorte já sai como `.ctl` + `.bin`, que abre com `open`.
+
 ## Exemplo de `.ctl` gerado
 
 BESM, `ta` diária em 850 e 200 hPa:
