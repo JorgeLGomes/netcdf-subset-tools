@@ -3,6 +3,12 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.18 (19/12/2026)
+
+- Calendários não padrão (`360_day`, `noleap`...) nas conversões: os tempos viram datas cftime em vez de serem descartados, então csv, txt, tif, cog, asc, xml, geojson, wms e png passam a mostrar a data (inclusive 30 de fevereiro no 360_day). Antes esses arquivos saíam como "campo fixo", sem data.
+- GrADS: `options 365_day_calendar` para o calendário de 365 dias; no `360_day`, que o GrADS não representa, o `.ctl` ganha um aviso e a conversão emite um alerta.
+- Acumulado: recusa com mensagem clara os calendários não padrão (ainda não suportados).
+
 ## v1.17 (18/12/2026)
 
 - O arquivo de fontes do usuário (`--sources` ou `SISMOM_SOURCES`) se soma ao `sources.yaml` do pacote, em vez de substituí-lo: basta escrever as fontes novas, que herdam o servidor e o padrão de nomes do pacote. Fontes de mesmo nome mudam só nos campos escritos, `fonte: null` tira uma fonte do pacote e `substituir: true` no topo do arquivo volta ao comportamento anterior.

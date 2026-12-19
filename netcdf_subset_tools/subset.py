@@ -1198,8 +1198,8 @@ class Field:
         self.levels = np.asarray(da[self.zdim].values, dtype="f8") if self.has_z else None
         self.level_units = str(ds[self.zdim].attrs.get("units", "")) if self.has_z else ""
         tv = da[self.tdim].values if self.tdim in da.coords else None
-        self.times = (pd.DatetimeIndex(tv) if tv is not None and np.issubdtype(np.asarray(tv).dtype, np.datetime64)
-                      else None)
+        self.times = _time_index(tv)
+        self.calendar = getattr(self.times, "calendar", "standard") if self.times is not None else None
         self.fixed = str(ds.attrs.get("table_id", "")).lower().endswith("fx") or (
             self.times is not None and len(self.times) == 1 and self.times[0].year < 1960)
 
@@ -1326,6 +1326,29 @@ def grid_info(f: Field, undef=None) -> dict:
 
 # ------------------------------------------------------------- GrADS ---
 
+def _time_index(tv):
+    """Índice de tempo do Field: DatetimeIndex no calendário padrão; CFTimeIndex nos
+    calendários não padrão (360_day, noleap...), que o pandas não representa."""
+    if tv is None:
+        return None
+    tv = np.asarray(tv)
+    if np.issubdtype(tv.dtype, np.datetime64):
+        return pd.DatetimeIndex(tv)
+    if tv.dtype == object and tv.size and all(hasattr(t, "calendar") for t in tv.ravel()):
+        return xr.CFTimeIndex(tv.ravel())
+    return None
+
+
+def _step_seconds(times) -> np.ndarray:
+    """Intervalos entre tempos consecutivos, em segundos (qualquer calendário)."""
+    if times is None or len(times) < 2:
+        return np.array([], dtype=int)
+    if isinstance(times, pd.DatetimeIndex):
+        return np.diff(times.values).astype("timedelta64[s]").astype(int)
+    t = list(times)
+    return np.array([int((b - a).total_seconds()) for a, b in zip(t[:-1], t[1:])])
+
+
 def _grads_time(t: pd.Timestamp) -> str:
     mon = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
     return f"{t.hour:02d}:{t.minute:02d}Z{t.day:02d}{mon[t.month-1]}{t.year:04d}"
@@ -1334,7 +1357,7 @@ def _grads_time(t: pd.Timestamp) -> str:
 def _grads_incr(times: pd.DatetimeIndex) -> str:
     if times is None or len(times) < 2:
         return "1dy"
-    d = np.diff(times.values).astype("timedelta64[m]").astype(int)
+    d = _step_seconds(times) // 60
     step = int(np.median(d))
     if not np.all(d == step):
         if all(27 * 1440 <= x <= 31 * 1440 for x in d):
@@ -1392,6 +1415,15 @@ def to_grads(f: Field, base: str, undef: float | None = None) -> list[str]:
     ]
     if f.has_z:
         ctl.insert(1, f"* níveis ({f.level_units}): " + " ".join(f"{v:g}" for v in f.levels))
+    cal = f.calendar if f.times is not None and not f.fixed else None
+    if cal in ("noleap", "365_day"):
+        ctl[3] = "options little_endian 365_day_calendar"
+    elif cal not in (None, "standard", "gregorian", "proleptic_gregorian"):
+        # o GrADS só conhece o calendário padrão e o de 365 dias: o tdef fica certo no
+        # início e no passo, mas as datas mostradas pelo GrADS se afastam das do arquivo
+        ctl.insert(1, f"* calendário {cal} no arquivo: o GrADS não o representa; "
+                      f"datas do GrADS ≠ datas do NetCDF depois de {f.times[0].isoformat()}")
+        warnings.warn(f"calendário {cal}: no GrADS as datas não correspondem às do arquivo", stacklevel=2)
     with open(ctl_path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(ctl) + "\n")
     return [ctl_path, bin_path]
@@ -1887,7 +1919,7 @@ def to_wms(f: Field, base: str, undef: float | None = None) -> list[str]:
     # ---- extensões das dimensões ----
     if has_t:
         iso = [f"{t:%Y-%m-%dT%H:%M:%S}Z" for t in f.times]
-        d = np.diff(f.times.values).astype("timedelta64[s]").astype(int) if f.nt > 1 else np.array([])
+        d = _step_seconds(f.times)
         if f.nt > 2 and np.all(d == d[0]):
             sec = int(d[0])
             period = (f"P{sec // 86400}D" if sec % 86400 == 0 else
