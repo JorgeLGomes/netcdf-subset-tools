@@ -3,7 +3,7 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
-## Não lançada
+## v1.18 (19/12/2026)
 
 - Calendários não padrão (`360_day`, `noleap`...) nas conversões: os tempos viram datas cftime em vez de serem descartados, então csv, txt, tif, cog, asc, xml, geojson, wms e png passam a mostrar a data (inclusive 30 de fevereiro no 360_day). Antes esses arquivos saíam como "campo fixo", sem data.
 - GrADS: `options 365_day_calendar` para o calendário de 365 dias; no `360_day`, que o GrADS não representa, o `.ctl` ganha um aviso e a conversão emite um alerta.

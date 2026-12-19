@@ -6,7 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>sismom-subset — Manual de uso</title>
   <style>
-
 code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
 div.columns{display: flex; gap: min(4vw, 1.5em);}
@@ -22,9 +21,8 @@ vertical-align: middle;
 }
 .display.math{display: block; text-align: center; margin: 0.5rem auto;}
 
-html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span { line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -86,14 +84,62 @@ code span.va { color: #000000; }
 code span.vs { color: #4e9a06; } 
 code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
 </style>
-  <style type="text/css">:root{--ink:#1d2530;--muted:#5b6675;--accent:#0b5cad;--bg-code:#f4f6f9;--line:#dfe3e8}html{font-size:15px}body{font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;color:var(--ink);line-height:1.6;max-width:880px;margin:0 auto;padding:2.5rem 1.5rem 4rem;background:#fff}header#title-block-header{border-bottom:3px solid var(--accent);padding-bottom:1.2rem;margin-bottom:1.5rem}h1.title{font-size:2.1rem;margin:0 0 .3rem;letter-spacing:-.01em}p.subtitle{font-size:1.15rem;color:var(--muted);margin:.2rem 0}p.date{color:var(--muted);font-size:.9rem;margin:.4rem 0 0}h1{font-size:1.6rem;margin:2.6rem 0 .8rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}h2{font-size:1.2rem;margin:1.8rem 0 .6rem}h1 .header-section-number,h2 .header-section-number{color:var(--accent);margin-right:.5rem}a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}code{font-family:"JetBrains Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;font-size:.86em;background:var(--bg-code);padding:.08em .32em;border-radius:4px}pre{background:var(--bg-code);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:.8rem 1rem;overflow-x:auto;line-height:1.45}pre code{background:none;padding:0;font-size:.8rem;white-space:pre}div.sourceCode{margin:1rem 0}pre.text, div.sourceCode:has(> pre.text) pre{border-left-color:#7a8796;background:#fafbfc}table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.9rem}th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}th{background:#eef3f9;font-weight:600}tbody tr:nth-child(even){background:#fafbfc}nav#TOC{background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:1rem 1.4rem;margin:1.5rem 0 2rem}nav#TOC::before{content:"Sumário";display:block;font-weight:700;font-size:1.05rem;margin-bottom:.4rem}nav#TOC ul{list-style:none;padding-left:1rem;margin:.2rem 0} nav#TOC>ul{padding-left:0}nav#TOC li{margin:.15rem 0}div.dica,div.nota{border-radius:8px;padding:.7rem 1rem;margin:1.2rem 0}div.dica{background:#eaf6ee;border:1px solid #b9dfc6}div.nota{background:#fff7e6;border:1px solid #f0d9a6}div.dica p,div.nota p{margin:.2rem 0}@media (max-width:640px){html{font-size:14px}body{padding:1.2rem .9rem}}@page{size:A4;margin:18mm 16mm 20mm;@bottom-right{content:counter(page) " / " counter(pages);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}@bottom-left{content:string(doctitle);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}}@page:first{@bottom-left{content:none}@bottom-right{content:none}}@media print{html{font-size:10.5pt} body{max-width:none;padding:0}h1{margin-top:1.6rem}header#title-block-header + nav#TOC{page-break-after:always}pre,table,div.dica,div.nota{page-break-inside:avoid;break-inside:avoid}h1,h2{page-break-after:avoid;break-after:avoid}pre code{font-size:7.6pt;white-space:pre-wrap;word-break:break-all}nav#TOC a::after{content:leader('.') target-counter(attr(href), page);color:#5b6675}nav#TOC a{color:var(--ink)}}pre > code.sourceCode > span{display:inline;text-indent:0;padding-left:0;line-height:1.45}pre > code.sourceCode{white-space:pre}div.sourceCode{background:none;overflow:visible}@media print{div.sourceCode{break-inside:avoid;page-break-inside:avoid} pre > code.sourceCode{white-space:pre-wrap}}h1.title{string-set:doctitle content()}</style>
+  <style type="text/css">:root{--ink:#1d2530;--muted:#5b6675;--accent:#0b5cad;--bg-code:#f4f6f9;--line:#dfe3e8}
+html{font-size:15px}
+body{font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;color:var(--ink);line-height:1.6;max-width:880px;margin:0 auto;padding:2.5rem 1.5rem 4rem;background:#fff}
+header#title-block-header{border-bottom:3px solid var(--accent);padding-bottom:1.2rem;margin-bottom:1.5rem}
+h1.title{font-size:2.1rem;margin:0 0 .3rem;letter-spacing:-.01em}
+p.subtitle{font-size:1.15rem;color:var(--muted);margin:.2rem 0}
+p.date{color:var(--muted);font-size:.9rem;margin:.4rem 0 0}
+h1{font-size:1.6rem;margin:2.6rem 0 .8rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}
+h2{font-size:1.2rem;margin:1.8rem 0 .6rem}
+h1 .header-section-number,h2 .header-section-number{color:var(--accent);margin-right:.5rem}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+code{font-family:"JetBrains Mono","Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;font-size:.86em;background:var(--bg-code);padding:.08em .32em;border-radius:4px}
+pre{background:var(--bg-code);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:.8rem 1rem;overflow-x:auto;line-height:1.45}
+pre code{background:none;padding:0;font-size:.8rem;white-space:pre}
+div.sourceCode{margin:1rem 0}
+pre.text, div.sourceCode:has(> pre.text) pre{border-left-color:#7a8796;background:#fafbfc}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.9rem}
+th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{background:#eef3f9;font-weight:600}
+tbody tr:nth-child(even){background:#fafbfc}
+nav#TOC{background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:1rem 1.4rem;margin:1.5rem 0 2rem}
+nav#TOC::before{content:"Sumário";display:block;font-weight:700;font-size:1.05rem;margin-bottom:.4rem}
+nav#TOC ul{list-style:none;padding-left:1rem;margin:.2rem 0} nav#TOC>ul{padding-left:0}
+nav#TOC li{margin:.15rem 0}
+div.dica,div.nota{border-radius:8px;padding:.7rem 1rem;margin:1.2rem 0}
+div.dica{background:#eaf6ee;border:1px solid #b9dfc6}
+div.nota{background:#fff7e6;border:1px solid #f0d9a6}
+div.dica p,div.nota p{margin:.2rem 0}
+@media (max-width:640px){html{font-size:14px}body{padding:1.2rem .9rem}}
+@page{size:A4;margin:18mm 16mm 20mm;
+@bottom-right{content:counter(page) " / " counter(pages);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}
+@bottom-left{content:string(doctitle);font-size:9pt;color:#5b6675;font-family:"Inter","Segoe UI",Arial,sans-serif}}
+@page:first{@bottom-left{content:none}@bottom-right{content:none}}
+@media print{
+html{font-size:10.5pt} body{max-width:none;padding:0}
+h1{margin-top:1.6rem}
+header#title-block-header + nav#TOC{page-break-after:always}
+pre,table,div.dica,div.nota{page-break-inside:avoid;break-inside:avoid}
+h1,h2{page-break-after:avoid;break-after:avoid}
+pre code{font-size:7.6pt;white-space:pre-wrap;word-break:break-all}
+nav#TOC a::after{content:leader('.') target-counter(attr(href), page);color:#5b6675}
+nav#TOC a{color:var(--ink)}
+}
+pre > code.sourceCode > span{display:inline;text-indent:0;padding-left:0;line-height:1.45}
+pre > code.sourceCode{white-space:pre}
+div.sourceCode{background:none;overflow:visible}
+@media print{div.sourceCode{break-inside:avoid;page-break-inside:avoid} pre > code.sourceCode{white-space:pre-wrap}}
+h1.title{string-set:doctitle content()}
+</style>
 </head>
 <body>
 <header id="title-block-header">
 <h1 class="title">sismom-subset — Manual de uso</h1>
 <p class="subtitle">Recorte por área, período e nível dos NetCDF do
 SisMOM (CPTEC/INPE)</p>
-<p class="date">Dezembro de 2026 · versão 1.17</p>
+<p class="date">Dezembro de 2026 · versão 1.18</p>
 </header>
 <nav id="TOC" role="doc-toc">
 <ul>
@@ -258,24 +304,24 @@ NetCDF que já existem). Direto do GitHub:</p>
 <p>Os extras entre colchetes são opcionais:</p>
 <table>
 <thead>
-<tr>
+<tr class="header">
 <th>Extra</th>
 <th>Instala</th>
 <th>Para</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>[gis]</code></td>
 <td><code>rasterio</code></td>
 <td>GeoTIFF, COG, XML e WMS</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>[mapas]</code></td>
 <td><code>matplotlib</code></td>
 <td>mapas PNG (<code>png</code> e <code>pnggeo</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>[all]</code></td>
 <td>os dois</td>
 <td>todos os formatos</td>
@@ -291,9 +337,9 @@ NetCDF que já existem). Direto do GitHub:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># a versão estável mais recente (tag stable, recomendada)</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable&quot;</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># uma versão específica (tag do GitHub)</span></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.17&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.18&quot;</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># o .whl anexado à release no GitHub</span></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.17-py3-none-any.whl[all]&quot;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="st">&quot;netcdf_subset_tools-1.18-py3-none-any.whl[all]&quot;</span></span>
 <span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="co"># a partir de um clone do repositório (-e para editar o código)</span></span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install <span class="at">-e</span> <span class="st">&quot;.[all]&quot;</span></span></code></pre></div>
 <p>Depois de instalar, os comandos ficam disponíveis em qualquer
@@ -328,23 +374,23 @@ da release), mantendo esta estrutura:</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Arquivo</th>
 <th>Para que serve</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>sismom_subset.py</code></td>
 <td>atalho para o recorte
 (<code>python sismom_subset.py ...</code>)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>sismom_convert.py</code></td>
 <td>atalho para converter NetCDF que já existem (a conversão do recorte
 já está embutida no <code>sismom_subset.py</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>netcdf_subset_tools/</code></td>
 <td>o código (<code>subset.py</code>, <code>converter.py</code>), o
 cadastro das fontes (<code>sources.yaml</code>) e os contornos dos mapas
@@ -352,7 +398,7 @@ cadastro das fontes (<code>sources.yaml</code>) e os contornos dos mapas
 Natural Earth 1:50 m, domínio público; sem ele, os mapas saem sem
 contornos)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>exemplos.sh</code> / <code>exemplos.bat</code></td>
 <td>opcional: roteiro com 21 exemplos de extração e conversão, para
 Linux/macOS e Windows (ver <a href="#roteiro-de-exemplos-de-extração-e-conversão">Roteiro de
@@ -393,7 +439,7 @@ recorte:</p>
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Fonte</th>
 <th>Modelo e domínio</th>
 <th>Grade</th>
@@ -401,26 +447,26 @@ recorte:</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>eta</code></td>
 <td>Eta 4.4.1 regional, atmosfera (América do Sul)</td>
 <td>0,1° regular (1806 × 1061)</td>
 <td><code>1hr</code>, <code>6hrPlevPt</code>, <code>fx</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>besm-atmos</code></td>
 <td>BESM 3.0 global, atmosfera</td>
 <td>~1,9° (192 × 96)</td>
 <td><code>6hrPlev</code>, <code>6hrPlevPt</code>, <code>day</code>,
 <code>fx</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>besm-ocean</code></td>
 <td>BESM 3.0 global, oceano e gelo marinho (MOM6)</td>
 <td>1° (360 × 312)</td>
 <td><code>Oday</code>, <code>SIday</code>, <code>Ofx</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>mom-regional</code></td>
 <td>MOM6 regional, Atlântico Sul tropical</td>
 <td>1/28° (571 × 857)</td>
@@ -515,37 +561,37 @@ arquivos:</p>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Fonte</th>
 <th>Coordenada</th>
 <th>Níveis</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>eta</code></td>
 <td><code>lev</code> (hPa), 22 níveis</td>
 <td>1020, 1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500,
 450, 400, 350, 300, 250, 200, 150, 100, 50</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>besm-atmos</code></td>
 <td><code>lev</code> (hPa), 18 níveis</td>
 <td>1000, 925, 850, 775, 700, 500, 400, 300, 250, 200, 150, 100, 70, 50,
 30, 20, 10, 3</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>besm-ocean</code></td>
 <td><code>z_l</code> (m), 50 níveis</td>
 <td>5 a 215 de 10 em 10 m, depois 225,14 … 5316,57</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>besm-ocean</code></td>
 <td><code>ct</code> (m), 5 valores</td>
 <td>1e-10, 0,1, 0,3, 0,7, 1,1 (categorias de espessura do gelo, só em
 <code>cn:SIday</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>mom-regional</code></td>
 <td><code>z_l</code> (m), 75 níveis</td>
 <td>1, 3, 5, 7, 9,005, 11,015 … 6375</td>
@@ -576,24 +622,24 @@ comando.</li>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Opção</th>
 <th>Exemplo</th>
 <th>Significado</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>--bbox LON_MIN LAT_MIN LON_MAX LAT_MAX</code></td>
 <td><code>--bbox -48 -25 -44 -21</code></td>
 <td>caixa (ordem: oeste, sul, leste, norte)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--lat MIN MAX</code> e <code>--lon MIN MAX</code></td>
 <td><code>--lat -25 -21 --lon -48 -44</code></td>
 <td>a mesma caixa, com os limites separados</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--point LON LAT</code></td>
 <td><code>--point -46.63 -23.55</code></td>
 <td>série no ponto de grade mais próximo</td>
@@ -619,25 +665,25 @@ ponto de grade mais próximo.</li>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Opção</th>
 <th>Formatos aceitos</th>
 <th>Observação</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>--start</code></td>
 <td><code>2026-12-15T06</code>, <code>2026-12-15 06:00</code>,
 <code>2026121506</code>, <code>2026-12-15</code></td>
 <td>início em UTC, inclusivo</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--end</code></td>
 <td>os mesmos</td>
 <td>fim em UTC, inclusivo</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--step N</code></td>
 <td>inteiro</td>
 <td>pega 1 a cada N passos de tempo (por exemplo, <code>--step 3</code>
@@ -653,19 +699,19 @@ em dados horários dá 3 em 3 h)</td>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Opção</th>
 <th>Exemplo</th>
 <th>Uso</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>--levels</code></td>
 <td><code>--levels 850 500 200</code></td>
 <td>níveis exatos: hPa na atmosfera, metros no oceano</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--level-range MIN MAX</code></td>
 <td><code>--level-range 0 100</code></td>
 <td>todos os níveis no intervalo (útil para profundidade)</td>
@@ -685,33 +731,33 @@ encontram.</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Opção</th>
 <th>Comportamento</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>-o pasta/</code> (padrão: <code>.</code>)</td>
 <td>grava um arquivo por variável e formato, com nome automático, em
 <code>pasta/&lt;rodada&gt;/&lt;formato&gt;/</code> (veja abaixo)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--flat</code></td>
 <td>grava tudo direto em <code>pasta/</code>, sem as subpastas de rodada
 e formato (como até a versão 1.13)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>-o arquivo.nc</code></td>
 <td>nome exato (só quando o comando tem uma variável)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>-o arquivo.tif</code> / <code>.ctl</code> / <code>.csv</code>
 / <code>.geojson</code> …</td>
 <td>com uma variável, a extensão do <code>-o</code> já escolhe o formato
 de saída</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>-f</code> /
 <code>--format nc grads bin tif cog asc txt csv geojson xml wms png pnggeo</code></td>
 <td>um ou mais formatos (padrão <code>nc</code>). Sem <code>nc</code> na
@@ -720,16 +766,16 @@ lista, o NetCDF intermediário é apagado e só ficam os formatos pedidos.
 <code>wms</code>, <code>png</code> e <code>pnggeo</code> geram
 <strong>uma imagem por tempo e nível</strong></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--undef VALOR</code></td>
 <td>valor de dado ausente nos formatos binário e GIS</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--csv-sem-cabecalho</code></td>
 <td>grava o CSV sem as linhas <code>#</code> de grade, só com a linha de
 colunas</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--complevel 0-9</code></td>
 <td>compressão zlib do NetCDF de saída (padrão 4)</td>
 </tr>
@@ -772,43 +818,43 @@ uma nova janela começa:</p>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Opção</th>
 <th>Exemplo</th>
 <th>Uso</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>--acumular DURAÇÃO</code></td>
 <td><code>24h</code>, <code>6h</code>, <code>3d</code>,
 <code>30min</code></td>
 <td>duração de cada janela</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--acum-inicio DATA</code></td>
 <td><code>2026-12-15T12</code></td>
 <td>início da primeira janela (padrão: <code>--start</code> ou, sem ele,
 a condição inicial)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--acum-passo DURAÇÃO</code></td>
 <td><code>6h</code></td>
 <td>avanço entre os inícios (padrão: a própria duração, sem
 sobreposição)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--acum-unidade UNIDADE</code></td>
 <td><code>m</code>, <code>mm</code>, <code>&quot;kg m-2 s-1&quot;</code></td>
 <td>unidade dos valores, quando o arquivo não informa ou informa
 errado</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--acum-tipo</code></td>
 <td><code>total</code>, <code>taxa</code>, <code>acumulado</code></td>
 <td>o que cada valor é (veja abaixo)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--acum-zera DURAÇÃO</code></td>
 <td><code>24h</code></td>
 <td>com <code>--acum-tipo acumulado</code>: de quanto em quanto tempo o
@@ -847,7 +893,7 @@ cadastrados:</p>
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Fonte</th>
 <th>Variáveis</th>
 <th>Valores</th>
@@ -855,20 +901,20 @@ cadastrados:</p>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>eta</code></td>
 <td><code>pr</code>, <code>prc</code>, <code>prge</code>,
 <code>prsn</code> (1hr)</td>
 <td>total em metros</td>
 <td>a hora que termina no horário do registro</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>besm-atmos</code></td>
 <td><code>pr</code>, <code>prc</code>, <code>prsn</code> (day)</td>
 <td>total em mm</td>
 <td>o dia que termina no horário do registro</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>besm-ocean</code></td>
 <td><code>pr</code>, <code>prsn</code>, <code>lprec</code> (Oday)</td>
 <td>taxa em kg m⁻² s⁻¹ (informada no arquivo)</td>
@@ -1027,38 +1073,38 @@ recorte.</p>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Formato</th>
 <th>Arquivos gerados</th>
 <th>Para que serve</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>nc</code></td>
 <td><code>.nc</code></td>
 <td>NetCDF4 do recorte (padrão)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>grads</code></td>
 <td><code>.ctl</code> + <code>.bin</code></td>
 <td>binário GrADS (float32 little-endian), pronto para <code>open</code>
 no GrADS, no CDO e em scripts Fortran/C</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>bin</code></td>
 <td><code>_raw.bin</code> + <code>_raw.json</code></td>
 <td>binário bruto float32 na ordem C (tempo, nível, lat, lon), com as
 dimensões, coordenadas e o <code>undef</code> descritos no JSON</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>tif</code></td>
 <td><code>_AAAAMMDDHH[_nível].tif</code></td>
 <td>GeoTIFF em EPSG:4326, <strong>uma imagem por tempo e nível</strong>,
 com variável, tempo, nível e unidade nas tags (requer
 <code>rasterio</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>cog</code></td>
 <td><code>_AAAAMMDDHH[_nível]_cog.tif</code></td>
 <td>Cloud Optimized GeoTIFF (blocos internos 256 × 256,
@@ -1066,7 +1112,7 @@ com variável, tempo, nível e unidade nas tags (requer
 pode ser servido direto por HTTP para WebGIS (requer
 <code>rasterio</code>)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>asc</code></td>
 <td><code>.asc</code> + <code>.prj</code> +
 <code>.asc.aux.xml</code></td>
@@ -1074,27 +1120,27 @@ pode ser servido direto por HTTP para WebGIS (requer
 unidade, tempo e nível vão no <code>.aux.xml</code>, que o QGIS/GDAL lê
 (sem dependências extras)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>txt</code></td>
 <td><code>.txt</code></td>
 <td>ASCII com <strong>cabeçalho completo da grade</strong> e todos os
 tempos/níveis num arquivo só (ver abaixo)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>csv</code></td>
 <td><code>.csv</code></td>
 <td>tabela longa (<code>time</code>, nível, <code>lat</code>,
 <code>lon</code> e o valor), com a <strong>descrição da grade no
 cabeçalho</strong> em linhas <code>#</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>geojson</code></td>
 <td><code>.geojson</code></td>
 <td>pontos de grade com os valores de cada tempo/nível nas propriedades
 (até 200 mil pontos); o arquivo traz <code>bbox</code>, <code>crs</code>
 e um membro <code>grid</code> com a descrição da grade</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>xml</code></td>
 <td><code>_AAAAMMDDHH[_nível].xml</code></td>
 <td>metadados <strong>ISO 19115/19139</strong> de cada imagem (título,
@@ -1102,7 +1148,7 @@ resumo, instituição, contato, licença, extensão geográfica, tempo,
 nível, mínimo e máximo, arquivo de origem), com o mesmo nome das imagens
 <code>tif</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>wms</code></td>
 <td>pasta <code>_wms/</code></td>
 <td>pacote pronto para publicar como <strong>WMS</strong> com as
@@ -1111,14 +1157,14 @@ dimensões <code>TIME</code> e <code>ELEVATION</code>: COGs, XML ISO
 GeoServer (ver <a href="#publicação-em-wms-mapserver-e-geoserver">Publicação em
 WMS</a>)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>png</code></td>
 <td><code>_AAAAMMDDHH[_nível].png</code></td>
 <td><strong>mapa pronto para ver ou apresentar</strong>, um por tempo e
 nível: título (variável, unidade, data, nível, modelo), escala de cores,
 costa, países e estados do Brasil (requer <code>matplotlib</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>pnggeo</code></td>
 <td><code>_AAAAMMDDHH[_nível]_geo.png</code> + <code>.pgw</code> +
 <code>.prj</code> + <code>.aux.xml</code>, e
@@ -1180,31 +1226,31 @@ do ponto decimal: <code>_2026121600_850.tif</code>,
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Opção</th>
 <th>Descrição</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>--to</code> / <code>-t</code></td>
 <td>um ou mais formatos:
 <code>grads bin tif cog asc txt csv geojson xml wms png pnggeo</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>-o</code></td>
 <td>pasta de saída (padrão: a do arquivo de entrada)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--var</code></td>
 <td>variável a converter (padrão: a principal do arquivo)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--undef</code></td>
 <td>valor de dado ausente (padrão: o <code>_FillValue</code> nos
 binários, <code>-9999</code> nos rasters e vazio no CSV)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--csv-sem-cabecalho</code></td>
 <td>CSV sem as linhas <code>#</code> da grade</td>
 </tr>
@@ -1316,7 +1362,7 @@ QGIS que descarta as primeiras linhas.</p>
 <code>grid</code> com variável, unidade, <code>nx</code>,
 <code>ny</code>, limites, <code>dx</code>, <code>dy</code>, tempos,
 níveis e a lista das chaves de cada valor:</p>
-<div class="sourceCode" id="cb35"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="st">&quot;grid&quot;</span><span class="er">:</span> <span class="fu">{</span><span class="dt">&quot;variavel&quot;</span><span class="fu">:</span> <span class="st">&quot;tas&quot;</span><span class="fu">,</span> <span class="dt">&quot;nome_longo&quot;</span><span class="fu">:</span> <span class="st">&quot;Shelter Temperature&quot;</span><span class="fu">,</span> <span class="dt">&quot;nx&quot;</span><span class="fu">:</span> <span class="dv">40</span><span class="fu">,</span> <span class="dt">&quot;ny&quot;</span><span class="fu">:</span> <span class="dv">40</span><span class="fu">,</span></span>
+<div class="sourceCode" id="cb35"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="er">&quot;grid&quot;:</span> <span class="fu">{</span><span class="dt">&quot;variavel&quot;</span><span class="fu">:</span> <span class="st">&quot;tas&quot;</span><span class="fu">,</span> <span class="dt">&quot;nome_longo&quot;</span><span class="fu">:</span> <span class="st">&quot;Shelter Temperature&quot;</span><span class="fu">,</span> <span class="dt">&quot;nx&quot;</span><span class="fu">:</span> <span class="dv">40</span><span class="fu">,</span> <span class="dt">&quot;ny&quot;</span><span class="fu">:</span> <span class="dv">40</span><span class="fu">,</span></span>
 <span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;lon_min&quot;</span><span class="fu">:</span> <span class="fl">-47.9476</span><span class="fu">,</span> <span class="dt">&quot;lon_max&quot;</span><span class="fu">:</span> <span class="fl">-44.0476</span><span class="fu">,</span> <span class="dt">&quot;lat_min&quot;</span><span class="fu">:</span> <span class="fl">-24.99423</span><span class="fu">,</span> <span class="dt">&quot;lat_max&quot;</span><span class="fu">:</span> <span class="fl">-21.09423</span><span class="fu">,</span></span>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;dx&quot;</span><span class="fu">:</span> <span class="fl">0.1</span><span class="fu">,</span> <span class="dt">&quot;dy&quot;</span><span class="fu">:</span> <span class="fl">0.1</span><span class="fu">,</span> <span class="dt">&quot;grade_regular&quot;</span><span class="fu">:</span> <span class="kw">true</span><span class="fu">,</span></span>
 <span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>         <span class="dt">&quot;tempos&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;n&quot;</span><span class="fu">:</span> <span class="dv">9</span><span class="fu">,</span> <span class="dt">&quot;inicio&quot;</span><span class="fu">:</span> <span class="st">&quot;2026-12-15T00:00:00&quot;</span><span class="fu">,</span> <span class="dt">&quot;fim&quot;</span><span class="fu">:</span> <span class="st">&quot;2026-12-16T00:00:00&quot;</span><span class="fu">,</span> <span class="dt">&quot;passo&quot;</span><span class="fu">:</span> <span class="st">&quot;3hr&quot;</span><span class="fu">},</span></span>
@@ -1436,7 +1482,7 @@ guardam os valores do arquivo). Abaixo do primeiro nível e acima do
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Fonte</th>
 <th>Variável</th>
 <th>Unidade no mapa</th>
@@ -1444,73 +1490,73 @@ guardam os valores do arquivo). Abaixo do primeiro nível e acima do
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>eta</code></td>
 <td><code>pr</code> (1hr)</td>
 <td>mm/h (m × 1000)</td>
 <td>0,2, 1 a 14</td>
 </tr>
-<tr>
+<tr class="even">
 <td>qualquer</td>
 <td><code>pr</code> acumulado (<code>--acumular</code>)</td>
 <td>mm</td>
 <td>1, 2, 4 … 100, 150 (a escala da precipitação de 24 h do Eta)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>eta</code></td>
 <td><code>psl</code></td>
 <td>hPa</td>
 <td>980 a 1036, de 4 em 4</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>eta</code></td>
 <td><code>tas</code></td>
 <td>°C (K − 273,15)</td>
 <td>−8 a 40, de 2 em 2</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>eta</code></td>
 <td><code>sfcWind</code></td>
 <td>m/s</td>
 <td>0 a 20, de 2 em 2</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>besm-atmos</code></td>
 <td><code>huss</code> (day)</td>
 <td>g/kg (kg/kg × 1000)</td>
 <td>1 a 16, 18 a 28</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>besm-atmos</code></td>
 <td><code>pr</code> (day)</td>
 <td>mm/dia</td>
 <td>0,5, 1, 2 a 42</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>besm-atmos</code></td>
 <td><code>tas</code> (day)</td>
 <td>°C</td>
 <td>−8 a 34, de 2 em 2</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>besm-ocean</code>, <code>mom-regional</code></td>
 <td><code>so</code>, <code>sos</code></td>
 <td>psu</td>
 <td>30 a 40, de 0,5 em 0,5</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>besm-ocean</code></td>
 <td><code>thetao</code>, <code>tos</code></td>
 <td>°C</td>
 <td>−5 a 33, de 1 em 1</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>mom-regional</code></td>
 <td><code>thetao</code>, <code>tos</code></td>
 <td>°C</td>
 <td>17 a 29, de 0,5 em 0,5</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>besm-ocean</code></td>
 <td><code>pr</code> (Oday)</td>
 <td>mm/dia (kg m⁻² s⁻¹ × 86400)</td>
@@ -1870,51 +1916,51 @@ campos de uma fonte substituem os de <code>defaults</code>.</p>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Campo</th>
 <th>Obrigatório</th>
 <th>Descrição</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>path</code></td>
 <td>sim</td>
 <td>pasta dos arquivos de uma rodada, relativa a <code>base_url</code>.
 Aceita <code>{run}</code>, <code>{yyyy}</code>, <code>{mm}</code>,
 <code>{dd}</code> e <code>{hh}</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>base_url</code></td>
 <td>sim (pode vir de <code>defaults</code>)</td>
 <td>raiz HTTP(S) dos dados</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>filename_regex</code></td>
 <td>sim (pode vir de <code>defaults</code>)</td>
 <td>expressão regular do nome dos arquivos. Precisa dos grupos
 <code>variable</code> e <code>table</code>; o grupo <code>period</code>
 é opcional</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>runs_url</code></td>
 <td>não</td>
 <td>página onde as rodadas são listadas (padrão:
 <code>base_url</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>run_regex</code></td>
 <td>não</td>
 <td>formato do nome das pastas de rodada (padrão:
 <code>\d{10}</code>)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>description</code></td>
 <td>não</td>
 <td>texto exibido em <code>--list-sources</code> e no modo
 interativo</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>acumulacao</code></td>
 <td>não</td>
 <td>o que os valores de cada variável representam, para o
@@ -1960,70 +2006,70 @@ NetCDF.</p>
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Opção</th>
 <th>Descrição</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>--sources ARQ</code></td>
 <td>arquivo YAML de fontes do usuário, somado ao
 <code>sources.yaml</code> do pacote (padrão: a variável
 <code>SISMOM_SOURCES</code>, se definida)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>-s</code>, <code>--source</code></td>
 <td>fonte cadastrada</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>-r</code>, <code>--run</code></td>
 <td>rodada: <code>AAAAMMDDHH</code>, <code>AAAAMMDD</code>,
 <code>AAAA-MM-DD</code> ou <code>latest</code> (padrão)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>-v</code>, <code>--var</code></td>
 <td>uma ou mais variáveis, opcionalmente no formato
 <code>var:tabela</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--table</code></td>
 <td>tabela padrão para todas as variáveis</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--bbox</code></td>
 <td><code>LON_MIN LAT_MIN LON_MAX LAT_MAX</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--lat</code>, <code>--lon</code></td>
 <td>limites <code>MIN MAX</code> separados</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--point</code></td>
 <td><code>LON LAT</code>, ponto de grade mais próximo</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--start</code>, <code>--end</code></td>
 <td>período em UTC, inclusivo</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--step</code></td>
 <td>1 a cada N passos de tempo</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--levels</code></td>
 <td>níveis exatos</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--level-range</code></td>
 <td>intervalo de níveis <code>MIN MAX</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>-o</code>, <code>--output</code></td>
 <td>pasta de saída, ou nome do arquivo quando há uma variável (a
 extensão escolhe o formato se <code>-f</code> não for dado)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>-f</code>, <code>--format</code></td>
 <td>formatos de saída: <code>nc</code> (padrão), <code>grads</code>,
 <code>bin</code>, <code>tif</code>, <code>cog</code>, <code>asc</code>,
@@ -2031,103 +2077,103 @@ extensão escolhe o formato se <code>-f</code> não for dado)</td>
 <code>xml</code>, <code>wms</code>, <code>png</code>,
 <code>pnggeo</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--undef</code></td>
 <td>valor de dado ausente nos formatos convertidos</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--csv-sem-cabecalho</code></td>
 <td>CSV só com a linha de colunas, sem as linhas <code>#</code> da
 grade</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--max-gb</code></td>
 <td>volume máximo <strong>lido do servidor</strong> (comprimido) por
 variável (padrão 3; <code>0</code> = sem limite). O tamanho
 descomprimido aparece na linha <code>recorte</code>, e o espaço em disco
 do resultado é conferido antes de baixar</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>-j</code>, <code>--jobs</code></td>
 <td>quantas variáveis processar em paralelo (padrão automático: metade
 dos núcleos, até 8, limitado pela memória livre; ou
 <code>SISMOM_JOBS</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--concurrency</code></td>
 <td>requisições HTTP simultâneas, somando todas as variáveis (padrão
 automático: 4 por núcleo, de 8 até o teto de 32; ou
 <code>SISMOM_CONCURRENCY</code>)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--mem-gb</code></td>
 <td>memória para os lotes de blocos, em GB (padrão: 40% da memória
 livre, até 16 GB; ou <code>SISMOM_MEM_GB</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--hardware</code></td>
 <td>mostra o paralelismo escolhido para a máquina e sai</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--no-stream</code></td>
 <td>baixa o recorte inteiro antes de converter, em vez de converter por
 blocos de tempo enquanto baixa</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--no-cache</code></td>
 <td>não usa nem grava o cache local</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--refresh-cache</code></td>
 <td>ignora o cache desta vez e o regrava com o que vier do servidor</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--clear-cache</code></td>
 <td>apaga o cache local e sai</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--complevel</code></td>
 <td>compressão da saída, 0 a 9 (padrão 4)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--list-sources</code></td>
 <td>lista as fontes e sai</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--list-runs</code></td>
 <td>lista as rodadas da fonte e sai</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--list-vars</code></td>
 <td>lista as variáveis da rodada e sai</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>-l</code>, <code>--long-names</code></td>
 <td>com <code>--list-vars</code>, mostra o nome longo e a unidade no
 lugar do nome do arquivo</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--short-names</code></td>
 <td>no modo interativo, lista só <code>var:tabela</code>, sem os nomes
 longos</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--info</code></td>
 <td>mostra os metadados da variável e sai</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>--list-levels</code></td>
 <td>lista os níveis verticais de todos os arquivos da rodada e sai</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--dry-run</code></td>
 <td>só estima o volume a ler</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>-i</code>, <code>--interactive</code></td>
 <td>modo interativo</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>-q</code>, <code>--quiet</code></td>
 <td>silencioso (só imprime o caminho dos arquivos gerados)</td>
 </tr>
@@ -2177,36 +2223,36 @@ de contêiner (cgroups do Docker e do Kubernetes) são respeitados:</p>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>O quê</th>
 <th>Padrão automático</th>
 <th>Para fixar</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Variáveis em paralelo</td>
 <td>metade dos núcleos, no máximo 8, com pelo menos 256 MB de lote para
 cada uma, e nunca mais que o número de variáveis pedidas</td>
 <td><code>-j N</code> ou <code>SISMOM_JOBS</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td>Conexões ao servidor (soma de todas as variáveis)</td>
 <td>4 por núcleo, no mínimo 8, até o teto</td>
 <td><code>--concurrency N</code> ou <code>SISMOM_CONCURRENCY</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Teto de conexões ao servidor</td>
 <td>32, sempre respeitado, inclusive quando <code>--concurrency</code>
 pede mais</td>
 <td><code>SISMOM_MAX_CONNECTIONS</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td>Memória para os lotes de blocos</td>
 <td>40% da memória livre, entre 256 MB e 16 GB</td>
 <td><code>--mem-gb X</code> ou <code>SISMOM_MEM_GB</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td>Threads de descompressão</td>
 <td>uma por núcleo, de 2 a 16</td>
 <td>(automático)</td>
@@ -2319,7 +2365,7 @@ como ordem de grandeza. “Primeira vez” é com o cache vazio. “Com cache”
 <col style="width: 25%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Pedido</th>
 <th>Versão anterior</th>
 <th>Nova, primeira vez</th>
@@ -2327,26 +2373,26 @@ como ordem de grandeza. “Primeira vez” é com o cache vazio. “Com cache”
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td>Eta: <code>tas pr uas vas</code>, 24 h horárias, região de SP</td>
 <td>61 s ¹</td>
 <td>22 s</td>
 <td>8,5 s</td>
 </tr>
-<tr>
+<tr class="even">
 <td>BESM: <code>ta:day ua:day</code>, 850 e 200 hPa, rodada inteira (31
 dias)</td>
 <td>39 s</td>
 <td>12,6 s</td>
 <td>4,5 s</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>MOM: <code>thetao</code> horário, 5 níveis (0–10 m), 2 horários</td>
 <td>481 s (8 min)</td>
 <td>7,3 s</td>
 <td>4,1 s</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>--list-vars -l</code> do Eta (72 arquivos)</td>
 <td>9,5 s</td>
 <td>7,6 s</td>
@@ -2388,61 +2434,61 @@ releitura de uma rodada que ainda estava sendo publicada, use
 <col style="width: 50%" />
 </colgroup>
 <thead>
-<tr>
+<tr class="header">
 <th>Mensagem</th>
 <th>Causa e solução</th>
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="odd">
 <td><code>&#39;tas&#39; existe em mais de uma tabela</code></td>
 <td>use <code>--var tas:day</code> ou <code>--table day</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>variável &#39;x&#39; não existe em ...</code></td>
 <td>confira o nome com <code>--list-vars</code>; a mensagem lista as
 disponíveis</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>rodada ... não tem arquivos da fonte</code></td>
 <td>a rodada ainda não foi publicada ou não tem esse modelo; veja
 <code>--list-runs</code> ou use <code>latest</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>latitude/longitude fora do domínio</code></td>
 <td>a área pedida está fora da grade do modelo; veja os limites com
 <code>--info</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>nível X não existe; disponíveis: ...</code></td>
 <td>use um dos níveis listados ou <code>--level-range</code></td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>precisaria ler N GB (limite 3 GB)</code></td>
 <td>reduza o período ou os níveis, ou aumente <code>--max-gb</code></td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>aviso: todos os valores do recorte são ausentes</code></td>
 <td>a área ou o ponto caiu só em terra numa variável de oceano (ou o
 contrário); tente um ponto próximo</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>falha ao ler N bloco(s)</code></td>
 <td>o servidor derrubou as conexões mesmo depois de 4 tentativas; rode
 de novo ou reduza <code>--concurrency</code> (ou
 <code>SISMOM_CONCURRENCY</code>)</td>
 </tr>
-<tr>
+<tr class="odd">
 <td>metadados ou lista de arquivos desatualizados</td>
 <td>use <code>--refresh-cache</code> (ou
 <code>--clear-cache</code>)</td>
 </tr>
-<tr>
+<tr class="even">
 <td><code>não é NetCDF4/HDF5</code></td>
 <td>o arquivo está em outro formato (NetCDF3, GRIB, GrADS); o script só
 lê NetCDF4</td>
 </tr>
-<tr>
+<tr class="odd">
 <td><code>não encontrado: https://...</code> ou erro de conexão</td>
 <td>verifique o acesso a <code>ftp.cptec.inpe.br</code> e as variáveis
 de proxy</td>
