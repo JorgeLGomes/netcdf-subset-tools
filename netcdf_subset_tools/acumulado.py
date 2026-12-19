@@ -140,6 +140,8 @@ def acumular(src: str, dst: str, dur, inicio=None, passo=None, cfg: dict | None 
     try:
         if f.times is None or f.fixed:
             raise AcumuloError(f"{f.name} não tem eixo de tempo")
+        if f.calendar not in ("standard", "gregorian", "proleptic_gregorian"):
+            raise AcumuloError(f"acumulado ainda não suporta o calendário {f.calendar}")
         conv = convencao(f.units, cfg)
         ivs = _intervalos(f, f.ds)
         t0, t1 = min(a for a, _ in ivs), max(b for _, b in ivs)
