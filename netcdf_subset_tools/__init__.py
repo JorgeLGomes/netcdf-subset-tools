@@ -6,7 +6,7 @@ Como biblioteca:
     from netcdf_subset_tools import convert
     convert("recorte.nc", ["grads", "tif"], out_dir="saida")
 """
-__version__ = "1.19"
+__version__ = "1.20"
 
 from .subset import DEFAULT_SOURCES, FORMATS, PACKAGE_SOURCES, ConvertError, SubsetError, convert, load_sources  # noqa: E402
 

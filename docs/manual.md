@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.19"
+date: "Dezembro de 2026 · versão 1.20"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.19"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.20"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.19-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.20-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```

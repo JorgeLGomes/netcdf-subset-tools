@@ -3,6 +3,11 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.20 (21/12/2026)
+
+- Lendo do disco, o log diz "MB a ler do disco" (antes dizia sempre "do servidor"); o mesmo vale para a mensagem do `--max-gb`.
+- `--var` com números (ex.: `--var tas -48 -25 -44 -21`) para com uma mensagem clara: são coordenadas que perderam a opção. Acontece ao colar um comando com `> ` no início da linha de continuação: o shell lê o `>` como redirecionamento, grava a saída num arquivo com o nome da opção seguinte (`--bbox`) e os números vão para o `--var`. Antes, o recorte saía com o domínio inteiro e um erro por número.
+
 ## v1.19 (21/12/2026)
 
 - Uso interno no INPE: com o disco do SisMOM montado (`/pesq/dados/sismom/SisMOM/sismom_forecast` no cluster, `/dados/sismom/SisMOM/sismom_forecast` nas outras servidoras), as rodadas, as listagens e os arquivos são lidos direto do disco, sem passar pelo servidor. Vale para todas as fontes do pacote (campo `disco` do `sources.yaml`). `--disco DIR` ou `SISMOM_DISCO` indicam outra pasta, e `--disco nenhum` volta ao servidor.
