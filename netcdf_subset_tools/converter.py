@@ -42,6 +42,8 @@ def main(argv=None):
         + f"\n\nexemplos:\n  {name} recorte.nc --to grads tif csv\n  {name} saida/*.nc --to tif -o gis/"
         + f"\n  {name} recorte.nc --to grads --undef=-9.99e8"
         + f"\n  {name} eta_pr.nc --acumular 24h --acum-passo 6h --acum-unidade m --to png")
+    from . import __version__
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument("files", nargs="+", help="arquivo(s) NetCDF")
     p.add_argument("--to", "-t", nargs="+", choices=[x for x in FORMATS if x != "nc"],
                    metavar="FORMATO", help=" ".join(x for x in FORMATS if x != "nc"))

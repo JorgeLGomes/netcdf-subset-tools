@@ -3,6 +3,10 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.21 (21/12/2026)
+
+- `--version` em `sismom-subset` e `sismom-convert` mostra a versão instalada (ex.: `sismom-subset 1.21`).
+
 ## v1.20 (21/12/2026)
 
 - Lendo do disco, o log diz "MB a ler do disco" (antes dizia sempre "do servidor"); o mesmo vale para a mensagem do `--max-gb`.
