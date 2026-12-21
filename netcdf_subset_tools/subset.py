@@ -6,6 +6,12 @@ ou pela variável $SISMOM_SOURCES). O script lê só os blocos
 necessários de cada arquivo via HTTP Range, sem baixar o arquivo inteiro, e grava
 um NetCDF4 com o recorte.
 
+Nas máquinas do INPE os mesmos arquivos estão num disco compartilhado
+(/pesq/dados/sismom/SisMOM/sismom_forecast no cluster e /dados/sismom/SisMOM/sismom_forecast
+nas outras servidoras). Quando a pasta existe, os arquivos são lidos direto dali, sem
+passar pelo servidor; --disco DIR (ou $SISMOM_DISCO) indica outra pasta e --disco nenhum
+volta ao servidor.
+
 Exemplos:
     sismom-subset                       # modo interativo (menus)
     sismom-subset --list-sources
@@ -379,7 +385,10 @@ def _get_text(url: str) -> str:
 
 
 def _listing(url: str, ttl: float = TTL_LISTING) -> list[tuple[str, str]]:
-    """(nome, tamanho) dos links de uma listagem de diretório do Apache (com cache)."""
+    """(nome, tamanho) dos links de uma listagem de diretório do Apache (com cache),
+    ou das entradas de uma pasta do disco (sem cache: o disco responde na hora)."""
+    if em_disco(url):
+        return _listing_local(url)
     hit = cache_get("listagem", url, ttl)
     if hit is not None:
         return hit["items"]
@@ -401,6 +410,121 @@ def _parse_listing(text: str) -> list[tuple[str, str]]:
     return out
 
 
+# --------------------------------------------------------- disco local ---
+# Nas máquinas do INPE os arquivos do servidor estão num disco compartilhado, com a mesma
+# árvore de pastas (o "disco" de cada fonte no sources.yaml). Quando a pasta existe, as
+# listagens e as leituras vão direto ao disco: nada passa pela rede. Um endereço sem
+# http(s):// é um caminho local, e as funções de leitura abaixo tratam os dois casos.
+
+DISCO_DESLIGADO = ("", "0", "nao", "não", "nenhum", "off", "none", "no")
+# segundos à espera dos primeiros bytes de um arquivo do disco antes de ler do servidor
+# (0 = espera o que for preciso). Num NFS com arquivos em camada lenta, a leitura pode
+# ficar parada por minutos, sem atender nem ao Ctrl+C.
+DISCO_ESPERA = float(os.environ.get("SISMOM_DISCO_ESPERA", "20"))
+_DISCO_ESCOLHIDO: str | None = None   # --disco; None = $SISMOM_DISCO ou as pastas da fonte
+_LENTOS: set[str] = set()             # arquivos do disco que não responderam nesta execução
+
+
+def usar_disco(caminho: str | None):
+    """Escolhe a pasta local que espelha o servidor ('nenhum' desliga; None volta ao padrão)."""
+    global _DISCO_ESCOLHIDO
+    _DISCO_ESCOLHIDO = caminho
+
+
+def em_disco(url: str) -> bool:
+    return not url.startswith(("http://", "https://"))
+
+
+def _disco_escolhido() -> str | None:
+    return _DISCO_ESCOLHIDO if _DISCO_ESCOLHIDO is not None else os.environ.get("SISMOM_DISCO")
+
+
+def disco_raiz(candidatas) -> str | None:
+    """Pasta local em uso para uma fonte: a de --disco/$SISMOM_DISCO, senão a primeira das
+    `candidatas` (campo disco da fonte) que existe; None = lê do servidor."""
+    escolha = _disco_escolhido()
+    if escolha is not None:
+        if escolha.strip().lower() in DISCO_DESLIGADO:
+            return None
+        if not candidatas:  # fonte de outro servidor: o disco do SisMOM não vale para ela
+            return None
+        caminho = os.path.abspath(os.path.expanduser(escolha))
+        if not os.path.isdir(caminho):
+            raise SubsetError(f"a pasta do disco não existe: {caminho} "
+                              f"(use --disco nenhum para ler do servidor)")
+        return caminho
+    return next((os.path.abspath(c) for c in candidatas or () if os.path.isdir(c)), None)
+
+
+def _sem_trava_hdf5():
+    """Desliga a trava de arquivo do HDF5 (só leitura): em discos NFS a trava (flock) pode
+    ficar parada ao abrir o arquivo. Quem já definiu HDF5_USE_FILE_LOCKING mantém o valor."""
+    os.environ.setdefault("HDF5_USE_FILE_LOCKING", "FALSE")
+
+
+def responde(caminho: str, espera: float | None = None) -> bool:
+    """Se o disco entrega os primeiros bytes do arquivo em até `espera` segundos. A leitura
+    fica numa thread à parte (uma leitura NFS parada não volta nem com Ctrl+C); se o tempo
+    acabar, o arquivo fica marcado como lento até o fim da execução."""
+    espera = DISCO_ESPERA if espera is None else espera
+    if espera <= 0:
+        return True
+    if caminho in _LENTOS:
+        return False
+    feito = threading.Event()
+
+    def ler():
+        try:
+            with open(caminho, "rb") as fh:
+                fh.read(4096)
+        except OSError:
+            pass  # o erro aparece de novo, com a mensagem certa, na leitura de verdade
+        feito.set()
+
+    threading.Thread(target=ler, daemon=True, name="disco-responde").start()
+    if feito.wait(espera):
+        return True
+    _LENTOS.add(caminho)
+    return False
+
+
+def _tamanho(n: int) -> str:
+    """Tamanho no estilo da listagem do Apache (1.2G, 830M, 4.0K)."""
+    for u in ("", "K", "M", "G", "T"):
+        if n < 1024 or u == "T":
+            return f"{n}" if not u else (f"{n:.1f}{u}" if n < 10 else f"{n:.0f}{u}")
+        n /= 1024
+
+
+def _listing_local(pasta: str) -> list[tuple[str, str]]:
+    """(nome, tamanho) de uma pasta do disco, no formato de _parse_listing (pastas com /)."""
+    try:
+        nomes = sorted(os.listdir(pasta))
+    except FileNotFoundError:
+        raise SubsetError(f"não encontrado: {pasta}")
+    out = []
+    for n in nomes:
+        p = os.path.join(pasta, n)
+        try:
+            if os.path.isdir(p):
+                out.append((n + "/", ""))
+            else:
+                out.append((n, _tamanho(os.path.getsize(p))))
+        except OSError:
+            continue
+    return out
+
+
+def usable_url(fe, log=None) -> str:
+    """Endereço para ler o arquivo: o do disco, ou o do servidor se o disco não responde."""
+    if not em_disco(fe.url) or not fe.remote or responde(fe.url):
+        return fe.url
+    if log:
+        log(f"{fe.filename}: o disco não respondeu em {DISCO_ESPERA:g} s; lendo do servidor "
+            f"(SISMOM_DISCO_ESPERA=0 espera o disco)")
+    return fe.remote
+
+
 # --------------------------------------------------------------- fontes ---
 
 @dataclass
@@ -411,6 +535,7 @@ class FileEntry:
     filename: str
     url: str
     size: str
+    remote: str = ""   # o mesmo arquivo no servidor, quando url é o caminho no disco
 
     def period_range(self):
         if not self.period:
@@ -433,27 +558,65 @@ class Source:
     filename_regex: str
     description: str = ""
     acumulacao: dict = field(default_factory=dict)  # var -> {unidade, tipo, zera} (campos acumulados)
+    disco: list = field(default_factory=list)  # pastas locais que espelham base_url (a 1ª que existir)
     _files: dict = field(default_factory=dict, repr=False)
+
+    def disk_root(self) -> str | None:
+        """Pasta do disco em uso (com / no fim), ou None: lê do servidor."""
+        raiz = disco_raiz(self.disco)
+        if raiz is None:
+            return None
+        _sem_trava_hdf5()
+        return raiz.rstrip("/") + "/"
+
+    def _local(self, url: str) -> str | None:
+        """O endereço do servidor traduzido para o disco (None se não está sob base_url)."""
+        raiz = self.disk_root()
+        if raiz is None or not url.startswith(self.base_url):
+            return None
+        return raiz + url[len(self.base_url):]
+
+    def where(self) -> str:
+        """De onde a fonte é lida, para as mensagens."""
+        raiz = self.disk_root()
+        return f"disco {raiz}" if raiz else f"servidor {self.base_url}"
 
     def runs(self) -> list[str]:
         rx = re.compile(rf"^({self.run_regex})/?$")
-        return sorted({m.group(1) for n, _ in _listing(self.runs_url, TTL_RUNS) if (m := rx.match(n))})
+        local = self._local(self.runs_url)
+        nomes = None
+        if local is not None:
+            try:
+                nomes = _listing_local(local)
+            except SubsetError:
+                nomes = None  # a pasta das rodadas não está no disco: pergunta ao servidor
+        if nomes is None:
+            nomes = _listing(self.runs_url, TTL_RUNS)
+        return sorted({m.group(1) for n, _ in nomes if (m := rx.match(n))})
 
     def run_url(self, run: str) -> str:
         parts = {"run": run, "yyyy": run[:4], "mm": run[4:6], "dd": run[6:8], "hh": run[8:10]}
         return self.base_url + self.path.format(**parts).lstrip("/")
 
+    def run_path(self, run: str) -> str:
+        """Pasta da rodada: no disco, se ela está lá; senão, o endereço no servidor."""
+        url = self.run_url(run)
+        local = self._local(url)
+        return local if local is not None and os.path.isdir(local) else url
+
     def files(self, run: str) -> list[FileEntry]:
         if run not in self._files:
             url = self.run_url(run)
+            where = self.run_path(run)
             rx = re.compile(self.filename_regex)
             out = []
-            for name, size in _listing(url):
+            for name, size in _listing(where):
                 m = rx.match(name)
                 if m:
                     g = m.groupdict()
+                    remote = url + name if em_disco(where) else ""
                     out.append(FileEntry(g["variable"], g["table"], g.get("period"), name,
-                                         url + name, size))
+                                         where + name, size, remote))
             self._files[run] = sorted(out, key=lambda f: (f.variable, f.table, f.filename))
         return self._files[run]
 
@@ -486,6 +649,20 @@ def _raw_sources(path: str) -> dict:
             for name, s in (cfg.get("sources") or {}).items()}
 
 
+def _disco_list(v) -> list:
+    if not v:
+        return []
+    return [str(v)] if isinstance(v, str) else [str(x) for x in v]
+
+
+def _sem_disco_alheio(fonte: dict, escrito: dict) -> dict:
+    """Uma fonte que troca o servidor (base_url) sem dizer o disco não herda o disco do
+    SisMOM, que espelha o servidor do pacote, não o dela."""
+    if "base_url" in escrito and "disco" not in escrito:
+        fonte = {**fonte, "disco": []}
+    return fonte
+
+
 def load_sources(path: str) -> dict[str, Source]:
     """Lê as fontes. Um YAML que não é o do pacote se SOMA ao do pacote: fontes novas são
     acrescentadas e as de mesmo nome são ajustadas campo a campo (só os campos que o
@@ -501,10 +678,10 @@ def load_sources(path: str) -> dict[str, Source]:
             raw.pop(name, None)
         elif merge and name in raw:
             # campos escritos na fonte (e os defaults do arquivo do usuário) por cima dos do pacote
-            raw[name] = {**raw[name], **s}
+            raw[name] = _sem_disco_alheio({**raw[name], **s}, s)
         elif merge:  # fonte nova: herda os defaults do pacote (servidor e padrão de nomes)
             pkg_defaults = _read_yaml_sources(PACKAGE_SOURCES).get("defaults", {}) or {}
-            raw[name] = {**pkg_defaults, **s}
+            raw[name] = _sem_disco_alheio({**pkg_defaults, **s}, s)
         else:
             raw[name] = s
     out = {}
@@ -523,6 +700,7 @@ def load_sources(path: str) -> dict[str, Source]:
             run_regex=s.get("run_regex", r"\d{10}"), filename_regex=s["filename_regex"],
             description=s.get("description", ""),
             acumulacao=dict(s.get("acumulacao") or {}),
+            disco=_disco_list(s.get("disco")),
         )
     if not out:
         raise SubsetError(f"nenhuma fonte em {path}")
@@ -628,6 +806,9 @@ def _clean_attrs(attrs) -> dict:
 
 
 def _open_remote(url: str, block_size: int = 2**20, cache_type: str = "readahead"):
+    """Abre para leitura um arquivo do servidor (por blocos, via HTTP Range) ou do disco."""
+    if em_disco(url):
+        return open(url, "rb")
     return filesystem().open(url, mode="rb", block_size=block_size, cache_type=cache_type)
 
 
@@ -635,7 +816,11 @@ _VALIDATORS: dict = {}
 
 
 def _validator(url: str) -> str:
-    """ETag (ou Last-Modified + tamanho) do arquivo no servidor: uma requisição HEAD."""
+    """ETag (ou Last-Modified + tamanho) do arquivo no servidor: uma requisição HEAD.
+    No disco, a data de modificação e o tamanho."""
+    if em_disco(url):  # no disco: data de modificação + tamanho (sempre atual)
+        st = os.stat(url)
+        return f"{st.st_mtime_ns}|{st.st_size}"
     if url not in _VALIDATORS:
         info = retry(filesystem().info, url)
         _VALIDATORS[url] = str(info.get("ETag") or f"{info.get('Last-Modified')}|{info.get('size')}")
@@ -1017,7 +1202,9 @@ def write_subset(parts, out_path, *, concurrency=None, batch=None, mem_budget=No
 
 def _fetch_ranges(url: str, starts: list, ends: list, concurrency: int) -> list[bytes]:
     """Baixa vários trechos em paralelo; os que falham (conexão derrubada etc.) são
-    pedidos de novo, com espera crescente."""
+    pedidos de novo, com espera crescente. No disco, lê os trechos com pread, em paralelo."""
+    if em_disco(url):
+        return _read_ranges_local(url, starts, ends, concurrency)
     fs = filesystem()
     raws = fs.cat_ranges([url] * len(starts), starts, ends, batch_size=concurrency, on_error="return")
     for k in range(RETRIES):
@@ -1033,6 +1220,38 @@ def _fetch_ranges(url: str, starts: list, ends: list, concurrency: int) -> list[
         for i, r in zip(bad, again):
             raws[i] = r
     return raws
+
+
+def _read_ranges_local(path: str, starts: list, ends: list, concurrency: int) -> list[bytes]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    try:
+        with ThreadPoolExecutor(max(1, min(concurrency, len(starts)))) as ex:
+            return list(ex.map(lambda se: _read_range(path, fd, *se), zip(starts, ends)))
+    finally:
+        os.close(fd)
+
+
+def _read_range(path: str, fd: int, start: int, end: int) -> bytes:
+    """Bytes [start, end) do arquivo. pread não mexe na posição do descritor, então as
+    threads dividem o mesmo; sem pread (Windows), cada trecho abre o arquivo."""
+    if not hasattr(os, "pread"):
+        with open(path, "rb") as fh:
+            fh.seek(start)
+            data = fh.read(end - start)
+    else:
+        parts, pos = [], start
+        while pos < end:
+            b = os.pread(fd, end - pos, pos)
+            if not b:
+                break
+            parts.append(b)
+            pos += len(b)
+        data = b"".join(parts)
+    if len(data) != end - start:
+        raise SubsetError(f"{path}: arquivo terminou antes do esperado (truncado ou sendo gravado?)")
+    return data
 
 
 _DECODER = None
@@ -2509,6 +2728,11 @@ def _levels_of(url: str, size: str = "") -> dict:
     """Cabeçalho da variável principal: nome longo, unidade e dimensão vertical.
     Fica em cache na memória e em disco (chave: endereço + tamanho na listagem)."""
     if url not in _HEADERS:
+        if em_disco(url):
+            try:
+                size = _validator(url)  # no disco: data + tamanho exatos
+            except OSError:
+                size = ""
         key = f"{url}|{size}"
         hit = cache_get("cabecalho", key) if size else None
         if hit is not None:
@@ -2526,7 +2750,7 @@ def headers(files, workers: int = 8) -> list[dict]:
     from concurrent.futures import ThreadPoolExecutor
 
     with ThreadPoolExecutor(workers) as ex:
-        return list(ex.map(lambda f: _levels_of(f.url, f.size), files))
+        return list(ex.map(lambda f: _levels_of(usable_url(f), f.size), files))
 
 
 def _read_header(url: str) -> dict:
@@ -2537,7 +2761,7 @@ def _read_header(url: str) -> dict:
 
 
 def _read_header1(url: str) -> dict:
-    with h5_lock(), filesystem().open(url, mode="rb", block_size=2**18, cache_type="readahead") as f:
+    with h5_lock(), _open_remote(url, 2**18, "readahead") as f:
         if True:
             if f.read(4) != b"\x89HDF":
                 return {"error": "não é NetCDF4/HDF5"}
@@ -2785,7 +3009,7 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     log(f"[{source.name}/{var}:{files[0].table}] {len(files)} arquivo(s); lendo metadados")
     parts = []
     for fe in files:
-        meta = load_meta(fe.url, var)
+        meta = load_meta(usable_url(fe, log), var)
         if a.info:
             print_info(meta, fe)
             continue
@@ -3021,7 +3245,7 @@ def interactive(sources, a):
     for spec in chosen:
         var, _, tab = spec.partition(":")
         fe = next(f for f in files if f.variable == var and f.table == tab)
-        info = _levels_of(fe.url, fe.size)
+        info = _levels_of(usable_url(fe), fe.size)
         if info.get("dim"):
             with_levels[spec] = info
     if with_levels:
@@ -3081,6 +3305,10 @@ def main(argv=None):
         description="Recorta NetCDF do SisMOM/CPTEC direto do servidor, sem baixar o arquivo inteiro.",
         formatter_class=argparse.RawDescriptionHelpFormatter, epilog=epilog)
     p.add_argument("--sources", default=DEFAULT_SOURCES, help="arquivo YAML de fontes (padrão: $SISMOM_SOURCES ou o sources.yaml do pacote)")
+    p.add_argument("--disco", metavar="DIR",
+                   help="pasta local que espelha o servidor do SisMOM (padrão: $SISMOM_DISCO, ou "
+                        "/pesq/dados/sismom/SisMOM/sismom_forecast ou /dados/sismom/SisMOM/sismom_forecast "
+                        "quando existem); 'nenhum' lê do servidor")
     p.add_argument("--source", "-s", help="fonte (modelo) cadastrada no YAML, ex.: eta")
     p.add_argument("--run", "-r", default="latest",
                    help="rodada: 2026121500, 2026-12-15 ou latest (padrão)")
@@ -3179,11 +3407,14 @@ def main(argv=None):
         print(f"  lotes por variável: até {tn.per_job_budget() / 2**20:.0f} MB, "
               f"{tn.per_job_concurrency()} conexões cada")
         return 0
+    if a.disco is not None:
+        usar_disco(a.disco)
     sources = load_sources(a.sources)
 
     if a.list_sources:
         for n, s in sources.items():
-            print(f"{n:14s} {s.description}\n{'':14s} {s.base_url}{s.path}")
+            raiz = s.disk_root()
+            print(f"{n:14s} {s.description}\n{'':14s} {raiz or s.base_url}{s.path}")
         return 0
     if a.interactive or not argv:
         if not sys.stdin.isatty() and not a.interactive:
@@ -3249,7 +3480,7 @@ def main(argv=None):
         a.format = [ext_fmt[out_ext]]  # -o recorte.tif já escolhe o formato
     if not single_file and not (a.info or a.dry_run):
         os.makedirs(a.output, exist_ok=True)
-    log(f"fonte {src.name}, rodada {run}")
+    log(f"fonte {src.name}, rodada {run} ({'disco ' + src.run_path(run) if em_disco(src.run_path(run)) else 'servidor'})")
     global TUNING
     TUNING = auto_tuning(1 if a.info else len(a.var), a.jobs, a.concurrency, a.mem_gb)
     if a.concurrency and a.concurrency > TUNING.max_conn:
