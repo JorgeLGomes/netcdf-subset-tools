@@ -30,14 +30,14 @@ Isso instala as dependências e cria os comandos `sismom-subset` (recorte) e `si
 pip install git+https://github.com/JorgeLGomes/netcdf-subset-tools
 ```
 
-A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.18), e é a forma recomendada para distribuir:
+A tag **`stable`** sempre aponta para a versão estável mais recente (hoje, a v1.19), e é a forma recomendada para distribuir:
 
 ```bash
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 pip install --upgrade "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"   # atualizar
 ```
 
-Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.18`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.18-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
+Sem tag, instala o estado atual da `main`, que pode ter mudanças ainda não lançadas. Para fixar uma versão, use a tag dela (`...netcdf-subset-tools@v1.19`). Também dá para instalar o arquivo `.whl` anexado a cada [release](https://github.com/JorgeLGomes/netcdf-subset-tools/releases) (`pip install netcdf_subset_tools-1.19-py3-none-any.whl`), ou a partir de um clone, com `pip install ".[all]"` (ou `pip install -e ".[all]"` para desenvolver).
 
 Depois de instalar:
 
@@ -127,6 +127,19 @@ sismom-subset -s eta --var pr --bbox -50 -25 -40 -15 --acumular 24h \
 | `--no-stream` | baixa tudo antes de converter (por padrão, tif/cog/png/pnggeo/asc/xml de recortes grandes são gerados por blocos de tempo enquanto o resto baixa) |
 
 As coordenadas são detectadas pelos atributos CF, então funcionam tanto `lat`/`lon` quanto `yh`/`xh`/`xq` e `lev`/`z_l`. O script preserva os atributos, o `_FillValue` e o `time_bnds`. Quando um período está dividido em vários arquivos, ele junta todos no eixo do tempo.
+
+## Uso interno no INPE: leitura direta do disco
+
+Nas máquinas do INPE, os arquivos do servidor já estão num disco compartilhado, com a mesma árvore de pastas:
+
+| Máquina | Pasta |
+|---|---|
+| cluster | `/pesq/dados/sismom/SisMOM/sismom_forecast` |
+| outras servidoras | `/dados/sismom/SisMOM/sismom_forecast` |
+
+Quando uma dessas pastas existe, o `sismom-subset` lê dali as rodadas, as listagens e os blocos de cada arquivo, sem passar pela rede. Nada muda nos comandos; a primeira linha do log diz de onde a rodada está sendo lida (`fonte eta, rodada 2026122100 (disco /pesq/dados/...)`). Para usar outra pasta (outra montagem ou um espelho), use `--disco DIR` ou `SISMOM_DISCO=DIR`; para ler do servidor mesmo com o disco presente, `--disco nenhum`.
+
+Uma rodada que ainda não chegou ao disco é lida do servidor. Se um arquivo do disco não entrega os primeiros bytes em 20 s (por exemplo, num volume com arquivos em camada lenta), aquele arquivo é lido do servidor, com aviso; `SISMOM_DISCO_ESPERA` muda a espera (0 espera sempre). As pastas ficam no campo `disco` do `sources.yaml`.
 
 ## Desempenho
 

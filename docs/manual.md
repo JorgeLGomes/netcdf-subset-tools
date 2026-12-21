@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.18"
+date: "Dezembro de 2026 · versão 1.19"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.18"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.19"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.18-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.19-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -110,6 +110,22 @@ Para rodar sem instalar, use a pasta do repositório inteira (ou o zip da releas
 | `exemplos.sh` / `exemplos.bat` | opcional: roteiro com 21 exemplos de extração e conversão, para Linux/macOS e Windows (ver [Roteiro de exemplos](#roteiro-de-exemplos-de-extração-e-conversão)) |
 
 Para acrescentar fontes (por exemplo, um modelo a mais), escreva um YAML só com elas e indique o caminho com `--sources caminho/minhas_fontes.yaml` ou com a variável de ambiente `SISMOM_SOURCES`. Desde a versão 1.17, esse arquivo **se soma** ao `sources.yaml` do pacote (veja [Cadastrando fontes](#cadastrando-fontes-no-sources.yaml)). Isso vale também para o pacote instalado via pip.
+
+## Uso interno no INPE: leitura direta do disco
+
+Nas máquinas do INPE, os arquivos do servidor já estão num disco compartilhado, com a mesma árvore de pastas: `/pesq/dados/sismom/SisMOM/sismom_forecast` no cluster e `/dados/sismom/SisMOM/sismom_forecast` nas outras servidoras. Quando uma dessas pastas existe, o `sismom-subset` lê dali as rodadas, as listagens e os blocos de cada arquivo, sem passar pela rede e sem precisar de proxy. Os comandos são os mesmos; a primeira linha do log diz de onde a rodada está sendo lida:
+
+```
+fonte eta, rodada 2026122100 (disco /pesq/dados/sismom/SisMOM/sismom_forecast/2026122100/regional/eta/)
+```
+
+| Opção ou variável | Efeito |
+|---|---|
+| `--disco DIR` ou `SISMOM_DISCO=DIR` | lê de outra pasta com a mesma árvore (outra montagem ou um espelho) |
+| `--disco nenhum` | lê do servidor, mesmo com o disco presente |
+| `SISMOM_DISCO_ESPERA=S` | segundos à espera dos primeiros bytes de um arquivo do disco antes de lê-lo do servidor (padrão 20; 0 espera sempre) |
+
+Uma rodada que ainda não chegou ao disco é lida do servidor. Com o disco presente, `--list-runs` e `--run latest` mostram as rodadas do disco. As pastas ficam no campo `disco` do `sources.yaml`; uma fonte cadastrada pelo usuário com outro `base_url` só usa disco se tiver o seu próprio campo `disco`.
 
 ::: nota
 **Proxy:** o script respeita as variáveis `HTTPS_PROXY`/`HTTP_PROXY` do ambiente. Na rede do INPE com proxy, basta defini-las antes de rodar.

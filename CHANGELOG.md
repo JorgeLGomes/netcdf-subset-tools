@@ -3,6 +3,12 @@
 As versões seguem a numeração do manual. O projeto passou a ser versionado no Git na v1.9;
 as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 
+## v1.19 (21/12/2026)
+
+- Uso interno no INPE: com o disco do SisMOM montado (`/pesq/dados/sismom/SisMOM/sismom_forecast` no cluster, `/dados/sismom/SisMOM/sismom_forecast` nas outras servidoras), as rodadas, as listagens e os arquivos são lidos direto do disco, sem passar pelo servidor. Vale para todas as fontes do pacote (campo `disco` do `sources.yaml`). `--disco DIR` ou `SISMOM_DISCO` indicam outra pasta, e `--disco nenhum` volta ao servidor.
+- Uma rodada que ainda não está no disco é lida do servidor. Se um arquivo do disco não entrega os primeiros bytes em 20 s (NFS com arquivo em camada lenta), aquele arquivo é lido do servidor, com aviso (`SISMOM_DISCO_ESPERA` muda a espera; 0 espera sempre). A trava de arquivo do HDF5 é desligada na leitura do disco (`HDF5_USE_FILE_LOCKING=FALSE`, se não definida), porque pode ficar parada em NFS.
+- Uma fonte do usuário que troca o `base_url` sem dizer o `disco` não herda o disco do SisMOM.
+
 ## v1.18 (19/12/2026)
 
 - Calendários não padrão (`360_day`, `noleap`...) nas conversões: os tempos viram datas cftime em vez de serem descartados, então csv, txt, tif, cog, asc, xml, geojson, wms e png passam a mostrar a data (inclusive 30 de fevereiro no 360_day). Antes esses arquivos saíam como "campo fixo", sem data.

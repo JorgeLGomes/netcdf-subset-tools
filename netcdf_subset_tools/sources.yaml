@@ -19,6 +19,12 @@ defaults:
   base_url: https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/
   # onde listar as rodadas disponíveis (pastas que casam com run_regex)
   runs_url: https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/
+  # pastas locais com a mesma árvore do servidor (máquinas do INPE: cluster e outras
+  # servidoras). A primeira que existir é lida direto, sem passar pela rede; --disco DIR ou
+  # $SISMOM_DISCO escolhem outra, e --disco nenhum volta ao servidor
+  disco:
+    - /pesq/dados/sismom/SisMOM/sismom_forecast
+    - /dados/sismom/SisMOM/sismom_forecast
   run_regex: '\d{10}'
   # nomes no padrão CMIP: var_tabela_modelo_experimento_membro_grade[_período].nc
   filename_regex: '^(?P<variable>.+)_(?P<table>[^_]+)_(?P<source_id>[^_]+)_(?P<experiment>[^_]+)_(?P<member>[^_]+)_(?P<grid>g[a-z]+)(?:_(?P<period>\d{8,12}-\d{8,12}))?\.nc$'
@@ -56,6 +62,7 @@ sources:
   # outro-modelo:
   #   description: Meu modelo
   #   base_url: https://servidor.exemplo/dados/
+#   disco: /caminho/local/dados   # opcional; sem ele, uma fonte de outro servidor não usa disco
   #   runs_url: https://servidor.exemplo/dados/
   #   run_regex: '\d{10}'
   #   path: '{yyyy}/{mm}/{run}/'
