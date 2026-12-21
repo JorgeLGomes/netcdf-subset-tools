@@ -1624,6 +1624,17 @@ corrente, prontas para quando essas variáveis forem recortadas.</p>
 <code>sismom-convert</code>) volta à escala automática, ajustada aos
 valores do recorte, o que pode ser melhor para ver detalhes de uma área
 pequena.</p>
+<p>Por padrão, o PNG pinta uma caixa com o valor de cada ponto de grade,
+e numa área pequena os pontos aparecem como quadrados. Com
+<code>--interpolar</code> (no <code>sismom-subset</code> e no
+<code>sismom-convert</code>), o mapa sai em contornos preenchidos,
+interpolados linearmente entre os pontos, como o shaded do GrADS, com as
+mesmas faixas da escala (a operacional ou, com
+<code>--paleta auto</code>, 20 faixas de valores redondos). O mapa
+termina no último ponto de grade, meia célula antes da borda das caixas.
+O <code>pnggeo</code> continua com um pixel por ponto de grade, para os
+GIS.</p>
+<div class="sourceCode" id="cb42"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">--source</span> eta <span class="at">--var</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-16T00 <span class="at">-f</span> png <span class="at">--interpolar</span></span></code></pre></div>
 <h2 data-number="8.10" id="detalhes-e-limitações"><span class="header-section-number">8.10</span> Detalhes e limitações</h2>
 <ul>
 <li><strong>Grade regular nos rasters:</strong> GeoTIFF e ASCII Grid
@@ -1695,21 +1706,21 @@ estiver, <code>python sismom_subset.py</code> e
 <h3 data-number="9.1.1" id="eta-temperatura-a-2-m-na-região-de-sp-24-h-horárias-netcdf"><span class="header-section-number">9.1.1</span> Eta: temperatura a 2 m na
 região de SP, 24 h horárias (NetCDF)</h3>
 <p>Caixa lon/lat e período em UTC. Sem -f, a saída é NetCDF.</p>
-<div class="sourceCode" id="cb42"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-16T00 <span class="at">-o</span> saida/eta</span></code></pre></div>
+<div class="sourceCode" id="cb43"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-16T00 <span class="at">-o</span> saida/eta</span></code></pre></div>
 <p>Gera (6 s):</p>
 <pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc</code></pre>
 <h3 data-number="9.1.2" id="eta-chuva-horária-num-ponto-cidade-de-são-paulo-3-dias-csv"><span class="header-section-number">9.1.2</span> Eta: chuva horária num ponto
 (cidade de São Paulo), 3 dias (CSV)</h3>
 <p>–point pega o ponto de grade mais próximo; a extensão .csv do -o já
 escolhe o formato.</p>
-<div class="sourceCode" id="cb44"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr <span class="at">--point</span> <span class="at">-46.63</span> <span class="at">-23.55</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-18 <span class="at">-o</span> saida/eta/chuva_sp.csv</span></code></pre></div>
+<div class="sourceCode" id="cb45"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr <span class="at">--point</span> <span class="at">-46.63</span> <span class="at">-23.55</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-18 <span class="at">-o</span> saida/eta/chuva_sp.csv</span></code></pre></div>
 <p>Gera (8 s):</p>
 <pre class="text"><code>chuva_sp.csv</code></pre>
 <h3 data-number="9.1.3" id="eta-vento-e-temperatura-em-850-e-500-hpa-na-região-sul-de-6-em-6-h-3-variáveis-em-paralelo"><span class="header-section-number">9.1.3</span> Eta: vento e temperatura em
 850 e 500 hPa na Região Sul, de 6 em 6 h (3 variáveis em paralelo)</h3>
 <p>Variáveis 3D (tabela 6hrPlevPt) com –levels. As três são baixadas ao
 mesmo tempo.</p>
-<div class="sourceCode" id="cb46"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> ua va ta <span class="at">--levels</span> 850 500 <span class="at">--bbox</span> <span class="at">-58</span> <span class="at">-34</span> <span class="at">-48</span> <span class="at">-22</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-17 <span class="at">-o</span> saida/eta</span></code></pre></div>
+<div class="sourceCode" id="cb47"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> ua va ta <span class="at">--levels</span> 850 500 <span class="at">--bbox</span> <span class="at">-58</span> <span class="at">-34</span> <span class="at">-48</span> <span class="at">-22</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-17 <span class="at">-o</span> saida/eta</span></code></pre></div>
 <p>Gera (16 s):</p>
 <pre class="text"><code>eta_va_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121700.nc
 eta_ta_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121700.nc
@@ -1717,39 +1728,39 @@ eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121700.nc</code
 <h3 data-number="9.1.4" id="besm-atmosfera-precipitação-diária-sobre-a-américa-do-sul-10-dias"><span class="header-section-number">9.1.4</span> BESM atmosfera: precipitação
 diária sobre a América do Sul, 10 dias</h3>
 <p>Tabela escolhida com var:tabela, porque pr existe em mais de uma.</p>
-<div class="sourceCode" id="cb48"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr:day <span class="at">--bbox</span> <span class="at">-82</span> <span class="at">-56</span> <span class="at">-34</span> 13 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-25 <span class="at">-o</span> saida/besm</span></code></pre></div>
+<div class="sourceCode" id="cb49"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr:day <span class="at">--bbox</span> <span class="at">-82</span> <span class="at">-56</span> <span class="at">-34</span> 13 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-25 <span class="at">-o</span> saida/besm</span></code></pre></div>
 <p>Gera (5 s):</p>
 <pre class="text"><code>besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc</code></pre>
 <h3 data-number="9.1.5" id="besm-oceano-temperatura-do-mar-de-0-a-100-m-no-atlântico-sul-5-dias"><span class="header-section-number">9.1.5</span> BESM oceano: temperatura do
 mar de 0 a 100 m no Atlântico Sul, 5 dias</h3>
 <p>–level-range pega todos os níveis de profundidade no intervalo.</p>
-<div class="sourceCode" id="cb50"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">-v</span> thetao <span class="at">--level-range</span> 0 100 <span class="at">--bbox</span> <span class="at">-50</span> <span class="at">-35</span> <span class="at">-20</span> <span class="at">-5</span> <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-20 <span class="at">-o</span> saida/besm</span></code></pre></div>
+<div class="sourceCode" id="cb51"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">-v</span> thetao <span class="at">--level-range</span> 0 100 <span class="at">--bbox</span> <span class="at">-50</span> <span class="at">-35</span> <span class="at">-20</span> <span class="at">-5</span> <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-20 <span class="at">-o</span> saida/besm</span></code></pre></div>
 <p>Gera (6 s):</p>
 <pre class="text"><code>besm-ocean_thetao_Oday_2026121500_lat-35_-5_lon-50_-20_2026121612-2026121912.nc</code></pre>
 <h3 data-number="9.1.6" id="besm-oceano-tsm-no-pacífico-equatorial-caixa-que-cruza-a-linha-de-data"><span class="header-section-number">9.1.6</span> BESM oceano: TSM no Pacífico
 equatorial, caixa que cruza a linha de data</h3>
 <p>Longitudes 160 a -160 (ou 160 a 200): o script junta os dois
 lados.</p>
-<div class="sourceCode" id="cb52"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">-v</span> tos <span class="at">--bbox</span> 160 <span class="at">-10</span> <span class="at">-160</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-20 <span class="at">-o</span> saida/besm</span></code></pre></div>
+<div class="sourceCode" id="cb53"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-ocean <span class="at">-r</span> 2026121500 <span class="at">-v</span> tos <span class="at">--bbox</span> 160 <span class="at">-10</span> <span class="at">-160</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-20 <span class="at">-o</span> saida/besm</span></code></pre></div>
 <p>Gera (4 s):</p>
 <pre class="text"><code>besm-ocean_tos_Oday_2026121500_lat-10_10_lon160_-160_2026121612-2026121912.nc</code></pre>
 <h3 data-number="9.1.7" id="mom-regional-perfil-de-temperatura-de-0-a-200-m-num-ponto-ao-largo-de-salvador-12-h"><span class="header-section-number">9.1.7</span> MOM regional: perfil de
 temperatura de 0 a 200 m num ponto ao largo de Salvador, 12 h</h3>
 <p>Ponto no oceano; um ponto em terra daria só valores ausentes (o
 script avisa).</p>
-<div class="sourceCode" id="cb54"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> mom-regional <span class="at">-r</span> 2026121500 <span class="at">-v</span> thetao <span class="at">--point</span> <span class="at">-37.5</span> <span class="at">-13.5</span> <span class="at">--level-range</span> 0 200 <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T12 <span class="at">--step</span> 6 <span class="at">-o</span> saida/mom/perfil_salvador.csv</span></code></pre></div>
+<div class="sourceCode" id="cb55"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> mom-regional <span class="at">-r</span> 2026121500 <span class="at">-v</span> thetao <span class="at">--point</span> <span class="at">-37.5</span> <span class="at">-13.5</span> <span class="at">--level-range</span> 0 200 <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T12 <span class="at">--step</span> 6 <span class="at">-o</span> saida/mom/perfil_salvador.csv</span></code></pre></div>
 <p>Gera (7 s):</p>
 <pre class="text"><code>perfil_salvador.csv</code></pre>
 <h3 data-number="9.1.8" id="campo-fixo-orografia-do-eta-na-região-de-sp-geotiff"><span class="header-section-number">9.1.8</span> Campo fixo: orografia do Eta
 na região de SP (GeoTIFF)</h3>
 <p>Campos fx não têm tempo, então não precisam de –start/–end.</p>
-<div class="sourceCode" id="cb56"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> orog:fx <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">-o</span> saida/eta/orografia_sp.tif</span></code></pre></div>
+<div class="sourceCode" id="cb57"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb57-1"><a href="#cb57-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> orog:fx <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">-o</span> saida/eta/orografia_sp.tif</span></code></pre></div>
 <p>Gera (3 s):</p>
 <pre class="text"><code>orografia_sp_fixo.tif</code></pre>
 <h3 data-number="9.1.9" id="estimar-antes-de-baixar-um-mês-inteiro-de-umidade-específica-3d"><span class="header-section-number">9.1.9</span> Estimar antes de baixar: um
 mês inteiro de umidade específica 3D</h3>
 <p>–dry-run só mostra o volume que seria lido do servidor.</p>
-<div class="sourceCode" id="cb58"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> hus <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--dry-run</span></span></code></pre></div>
+<div class="sourceCode" id="cb59"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> hus <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--dry-run</span></span></code></pre></div>
 <p>Mostra (31 s):</p>
 <pre class="text"><code>recorte {&#39;time&#39;: 121, &#39;lev&#39;: 22, &#39;lat&#39;: 40, &#39;lon&#39;: 40}: 13,016 MB a ler do servidor</code></pre>
 <h2 data-number="9.2" id="conversão-no-próprio-recorte--f"><span class="header-section-number">9.2</span> Conversão no próprio recorte
@@ -1758,14 +1769,14 @@ mês inteiro de umidade específica 3D</h3>
 3 em 3 h</h3>
 <p>Gera .ctl + .bin; abre no GrADS (open arquivo.ctl) e no CDO (cdo -f
 nc import_binary arquivo.ctl saida.nc).</p>
-<div class="sourceCode" id="cb60"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb60-1"><a href="#cb60-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-16 <span class="at">--step</span> 3 <span class="at">-f</span> grads <span class="at">-o</span> saida/grads</span></code></pre></div>
+<div class="sourceCode" id="cb61"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15 <span class="at">--end</span> 2026-12-16 <span class="at">--step</span> 3 <span class="at">-f</span> grads <span class="at">-o</span> saida/grads</span></code></pre></div>
 <p>Gera (5 s):</p>
 <pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.ctl
 eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.bin</code></pre>
 <h3 data-number="9.2.2" id="geotiff-e-cog-para-qgis-ou-webgis-um-arquivo-por-horário"><span class="header-section-number">9.2.2</span> GeoTIFF e COG para QGIS ou
 WebGIS: um arquivo por horário</h3>
 <p>tif e cog geram uma imagem por tempo (e por nível).</p>
-<div class="sourceCode" id="cb62"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T06 <span class="at">--step</span> 3 <span class="at">-f</span> tif cog <span class="at">-o</span> saida/gis</span></code></pre></div>
+<div class="sourceCode" id="cb63"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T06 <span class="at">--step</span> 3 <span class="at">-f</span> tif cog <span class="at">-o</span> saida/gis</span></code></pre></div>
 <p>Gera (4 s):</p>
 <pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121506_2026121500.tif
 eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121506_2026121503.tif
@@ -1774,7 +1785,7 @@ eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121506_2026121506.ti
 <h3 data-number="9.2.3" id="ascii-grid-metadados-iso-19139-temperatura-em-850-e-200-hpa-2-dias"><span class="header-section-number">9.2.3</span> ASCII Grid + metadados ISO
 19139: temperatura em 850 e 200 hPa, 2 dias</h3>
 <p>Um .asc (com .prj e .aux.xml) e um .xml por tempo e nível.</p>
-<div class="sourceCode" id="cb64"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> ta:day <span class="at">--levels</span> 850 200 <span class="at">--bbox</span> <span class="at">-80</span> <span class="at">-40</span> <span class="at">-30</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-17 <span class="at">-f</span> asc xml <span class="at">-o</span> saida/gis</span></code></pre></div>
+<div class="sourceCode" id="cb65"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> ta:day <span class="at">--levels</span> 850 200 <span class="at">--bbox</span> <span class="at">-80</span> <span class="at">-40</span> <span class="at">-30</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-17 <span class="at">-f</span> asc xml <span class="at">-o</span> saida/gis</span></code></pre></div>
 <p>Gera (2 s):</p>
 <pre class="text"><code>besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121700_2026121600_850.asc
 besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121700_2026121600_850.prj
@@ -1784,7 +1795,7 @@ besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121700_20261216
 da grade e CSV</h3>
 <p>txt: um bloco por tempo, com a grade descrita no cabeçalho; csv:
 tabela longa com a grade em linhas ‘#’.</p>
-<div class="sourceCode" id="cb66"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr <span class="at">--bbox</span> <span class="at">-47</span> <span class="at">-24</span> <span class="at">-46</span> <span class="at">-23</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T05 <span class="at">-f</span> txt csv <span class="at">-o</span> saida/texto</span></code></pre></div>
+<div class="sourceCode" id="cb67"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr <span class="at">--bbox</span> <span class="at">-47</span> <span class="at">-24</span> <span class="at">-46</span> <span class="at">-23</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T05 <span class="at">-f</span> txt csv <span class="at">-o</span> saida/texto</span></code></pre></div>
 <p>Gera (3 s):</p>
 <pre class="text"><code>eta_pr_1hr_2026121500_lat-24_-23_lon-47_-46_2026121500-2026121505.txt
 eta_pr_1hr_2026121500_lat-24_-23_lon-47_-46_2026121500-2026121505.csv</code></pre>
@@ -1792,14 +1803,14 @@ eta_pr_1hr_2026121500_lat-24_-23_lon-47_-46_2026121500-2026121505.csv</code></pr
 (Leaflet, OpenLayers): TSM ao largo de Salvador</h3>
 <p>Cada ponto de grade vira um Feature com um valor por tempo nas
 propriedades.</p>
-<div class="sourceCode" id="cb68"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> mom-regional <span class="at">-r</span> 2026121500 <span class="at">-v</span> tos <span class="at">--bbox</span> <span class="at">-38.5</span> <span class="at">-13.5</span> <span class="at">-38.0</span> <span class="at">-13.0</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T06 <span class="at">--step</span> 3 <span class="at">-f</span> geojson <span class="at">-o</span> saida/web</span></code></pre></div>
+<div class="sourceCode" id="cb69"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> mom-regional <span class="at">-r</span> 2026121500 <span class="at">-v</span> tos <span class="at">--bbox</span> <span class="at">-38.5</span> <span class="at">-13.5</span> <span class="at">-38.0</span> <span class="at">-13.0</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T06 <span class="at">--step</span> 3 <span class="at">-f</span> geojson <span class="at">-o</span> saida/web</span></code></pre></div>
 <p>Gera (4 s):</p>
 <pre class="text"><code>mom-regional_tos_Ohr_2026121500_lat-13.5_-13_lon-38.5_-38_2026121500-2026121503.geojson</code></pre>
 <h3 data-number="9.2.6" id="binário-bruto-float32-json-para-fortrancpython"><span class="header-section-number">9.2.6</span> Binário bruto float32 + JSON,
 para Fortran/C/Python</h3>
 <p>_raw.bin na ordem (tempo, lat, lon) e um _raw.json com dimensões,
 coordenadas e undef.</p>
-<div class="sourceCode" id="cb70"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> ps <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T03 <span class="at">-f</span> bin <span class="at">--undef</span> <span class="at">-999</span> <span class="at">-o</span> saida/bin</span></code></pre></div>
+<div class="sourceCode" id="cb71"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> ps <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T03 <span class="at">-f</span> bin <span class="at">--undef</span> <span class="at">-999</span> <span class="at">-o</span> saida/bin</span></code></pre></div>
 <p>Gera (3 s):</p>
 <pre class="text"><code>eta_ps_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_raw.bin
 eta_ps_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_raw.json</code></pre>
@@ -1807,7 +1818,7 @@ eta_ps_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121503_raw.json</code
 (MapServer/GeoServer) com tempo e nível</h3>
 <p>Pasta _wms/ com COGs, XML, mapfile, configuração do GeoServer e
 publicar_geoserver.sh.</p>
-<div class="sourceCode" id="cb72"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> ta:day <span class="at">--levels</span> 850 200 <span class="at">--bbox</span> <span class="at">-80</span> <span class="at">-40</span> <span class="at">-30</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-18 <span class="at">-f</span> wms <span class="at">-o</span> saida/wms</span></code></pre></div>
+<div class="sourceCode" id="cb73"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb73-1"><a href="#cb73-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> ta:day <span class="at">--levels</span> 850 200 <span class="at">--bbox</span> <span class="at">-80</span> <span class="at">-40</span> <span class="at">-30</span> 10 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-18 <span class="at">-f</span> wms <span class="at">-o</span> saida/wms</span></code></pre></div>
 <p>Gera (3 s):</p>
 <pre class="text"><code>besm-atmos_ta_day_2026121500_lat-40_10_lon-80_-30_2026121600-2026121800_wms/
 LEIAME.txt
@@ -1817,7 +1828,7 @@ besm_atmos_ta_day_2026121500.map
 América do Sul, um mapa por dia</h3>
 <p>Cada mapa tem título (variável, data, nível), escala de cores, costa,
 países e estados do Brasil.</p>
-<div class="sourceCode" id="cb74"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb74-1"><a href="#cb74-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr:day <span class="at">--bbox</span> <span class="at">-82</span> <span class="at">-56</span> <span class="at">-34</span> 13 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-18 <span class="at">-f</span> png <span class="at">-o</span> saida/png</span></code></pre></div>
+<div class="sourceCode" id="cb75"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb75-1"><a href="#cb75-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> besm-atmos <span class="at">-r</span> 2026121500 <span class="at">-v</span> pr:day <span class="at">--bbox</span> <span class="at">-82</span> <span class="at">-56</span> <span class="at">-34</span> 13 <span class="at">--start</span> 2026-12-16 <span class="at">--end</span> 2026-12-18 <span class="at">-f</span> png <span class="at">-o</span> saida/png</span></code></pre></div>
 <p>Gera (6 s):</p>
 <pre class="text"><code>besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026121800_2026121600.png
 besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026121800_2026121700.png
@@ -1826,7 +1837,7 @@ besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026121800_20261218
 sobrepor no QGIS ou num mapa web</h3>
 <p>Gera _geo.png + .pgw + .prj + .aux.xml por tempo/nível e uma
 _legenda.png por nível.</p>
-<div class="sourceCode" id="cb76"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> ua <span class="at">--levels</span> 850 <span class="at">--bbox</span> <span class="at">-58</span> <span class="at">-34</span> <span class="at">-48</span> <span class="at">-22</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T06 <span class="at">-f</span> pnggeo <span class="at">-o</span> saida/png</span></code></pre></div>
+<div class="sourceCode" id="cb77"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb77-1"><a href="#cb77-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> ua <span class="at">--levels</span> 850 <span class="at">--bbox</span> <span class="at">-58</span> <span class="at">-34</span> <span class="at">-48</span> <span class="at">-22</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T06 <span class="at">-f</span> pnggeo <span class="at">-o</span> saida/png</span></code></pre></div>
 <p>Gera (5 s):</p>
 <pre class="text"><code>eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121506_850_legenda.png
 eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121506_2026121500_850_geo.png
@@ -1835,7 +1846,7 @@ eta_ua_6hrPlevPt_2026121500_lat-34_-22_lon-58_-48_2026121500-2026121506_20261215
 <h3 data-number="9.2.10" id="vários-formatos-de-uma-vez-mantendo-o-netcdf"><span class="header-section-number">9.2.10</span> Vários formatos de uma vez,
 mantendo o NetCDF</h3>
 <p>Com nc na lista, o NetCDF também fica na pasta.</p>
-<div class="sourceCode" id="cb78"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb78-1"><a href="#cb78-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas pr <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T02 <span class="at">-f</span> nc grads csv <span class="at">-o</span> saida/varios</span></code></pre></div>
+<div class="sourceCode" id="cb79"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb79-1"><a href="#cb79-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">-r</span> 2026121500 <span class="at">-v</span> tas pr <span class="at">--bbox</span> <span class="at">-48</span> <span class="at">-25</span> <span class="at">-44</span> <span class="at">-21</span> <span class="at">--start</span> 2026-12-15T00 <span class="at">--end</span> 2026-12-15T02 <span class="at">-f</span> nc grads csv <span class="at">-o</span> saida/varios</span></code></pre></div>
 <p>Gera (3 s):</p>
 <pre class="text"><code>eta_pr_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121502.nc
 eta_pr_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121502.ctl
@@ -1847,7 +1858,7 @@ eta_pr_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121502.bin
 existe para COG e XML</h3>
 <p>O sismom-convert aceita qualquer NetCDF CF em grade lat/lon,
 inclusive recortes antigos.</p>
-<div class="sourceCode" id="cb80"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-convert</span> saida/eta/2026121500/nc/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc <span class="at">--to</span> cog xml <span class="at">-o</span> saida/convertidos</span></code></pre></div>
+<div class="sourceCode" id="cb81"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb81-1"><a href="#cb81-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-convert</span> saida/eta/2026121500/nc/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc <span class="at">--to</span> cog xml <span class="at">-o</span> saida/convertidos</span></code></pre></div>
 <p>Gera (1 s):</p>
 <pre class="text"><code>eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600_2026121500_cog.tif
 eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600_2026121501_cog.tif
@@ -1856,16 +1867,16 @@ eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600_2026121502_co
 <h3 data-number="9.3.2" id="converter-vários-netcdf-para-grads-com-outro-undef"><span class="header-section-number">9.3.2</span> Converter vários NetCDF para
 GrADS, com outro undef</h3>
 <p>Aceita vários arquivos (curinga no Linux).</p>
-<div class="sourceCode" id="cb82"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb82-1"><a href="#cb82-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-convert</span> saida/besm/2026121500/nc/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc <span class="at">--to</span> grads <span class="at">--undef</span><span class="op">=</span>-9.99e8 <span class="at">-o</span> saida/convertidos</span></code></pre></div>
+<div class="sourceCode" id="cb83"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb83-1"><a href="#cb83-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-convert</span> saida/besm/2026121500/nc/besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.nc <span class="at">--to</span> grads <span class="at">--undef</span><span class="op">=</span>-9.99e8 <span class="at">-o</span> saida/convertidos</span></code></pre></div>
 <p>Gera (0 s):</p>
 <pre class="text"><code>besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.ctl
 besm-atmos_pr_day_2026121500_lat-56_13_lon-82_-34_2026121600-2026122500.bin</code></pre>
 <h1 data-number="10" id="usando-o-resultado-em-python"><span class="header-section-number">10</span> Usando o resultado em
 Python</h1>
-<div class="sourceCode" id="cb84"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb84-1"><a href="#cb84-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> xarray <span class="im">as</span> xr</span>
-<span id="cb84-2"><a href="#cb84-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb84-3"><a href="#cb84-3" aria-hidden="true" tabindex="-1"></a>ds <span class="op">=</span> xr.open_dataset(<span class="st">&quot;saida/tos_salvador.nc&quot;</span>)</span>
-<span id="cb84-4"><a href="#cb84-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ds)</span></code></pre></div>
+<div class="sourceCode" id="cb85"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb85-1"><a href="#cb85-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> xarray <span class="im">as</span> xr</span>
+<span id="cb85-2"><a href="#cb85-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb85-3"><a href="#cb85-3" aria-hidden="true" tabindex="-1"></a>ds <span class="op">=</span> xr.open_dataset(<span class="st">&quot;saida/tos_salvador.nc&quot;</span>)</span>
+<span id="cb85-4"><a href="#cb85-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(ds)</span></code></pre></div>
 <pre class="text"><code>&lt;xarray.Dataset&gt; Size: 688B
 Dimensions:    (time: 24, bnds: 2, yh: 1, xh: 1)
 Coordinates:
@@ -1880,15 +1891,15 @@ Attributes: (12/29)
     history:     2026-12-17T18:32:00Z: recorte gerado por sismom_subset.py ...
     source_url:  https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/...</code></pre>
 <p>Exemplos rápidos de análise:</p>
-<div class="sourceCode" id="cb86"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb86-1"><a href="#cb86-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Série temporal no ponto</span></span>
-<span id="cb86-2"><a href="#cb86-2" aria-hidden="true" tabindex="-1"></a>ds.tos.squeeze().to_series().plot(title<span class="op">=</span><span class="st">&quot;TSM (°C)&quot;</span>)</span>
-<span id="cb86-3"><a href="#cb86-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb86-4"><a href="#cb86-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Média no tempo de um recorte espacial, em mapa</span></span>
-<span id="cb86-5"><a href="#cb86-5" aria-hidden="true" tabindex="-1"></a>t2m <span class="op">=</span> xr.open_dataset(<span class="st">&quot;saida/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc&quot;</span>)</span>
-<span id="cb86-6"><a href="#cb86-6" aria-hidden="true" tabindex="-1"></a>(t2m.tas <span class="op">-</span> <span class="fl">273.15</span>).mean(<span class="st">&quot;time&quot;</span>).plot(cmap<span class="op">=</span><span class="st">&quot;RdYlBu_r&quot;</span>)</span>
-<span id="cb86-7"><a href="#cb86-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb86-8"><a href="#cb86-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Exportar para CSV</span></span>
-<span id="cb86-9"><a href="#cb86-9" aria-hidden="true" tabindex="-1"></a>ds.tos.squeeze().to_dataframe().to_csv(<span class="st">&quot;tos_salvador.csv&quot;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb87"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb87-1"><a href="#cb87-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Série temporal no ponto</span></span>
+<span id="cb87-2"><a href="#cb87-2" aria-hidden="true" tabindex="-1"></a>ds.tos.squeeze().to_series().plot(title<span class="op">=</span><span class="st">&quot;TSM (°C)&quot;</span>)</span>
+<span id="cb87-3"><a href="#cb87-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb87-4"><a href="#cb87-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Média no tempo de um recorte espacial, em mapa</span></span>
+<span id="cb87-5"><a href="#cb87-5" aria-hidden="true" tabindex="-1"></a>t2m <span class="op">=</span> xr.open_dataset(<span class="st">&quot;saida/eta_tas_1hr_2026121500_lat-25_-21_lon-48_-44_2026121500-2026121600.nc&quot;</span>)</span>
+<span id="cb87-6"><a href="#cb87-6" aria-hidden="true" tabindex="-1"></a>(t2m.tas <span class="op">-</span> <span class="fl">273.15</span>).mean(<span class="st">&quot;time&quot;</span>).plot(cmap<span class="op">=</span><span class="st">&quot;RdYlBu_r&quot;</span>)</span>
+<span id="cb87-7"><a href="#cb87-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb87-8"><a href="#cb87-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Exportar para CSV</span></span>
+<span id="cb87-9"><a href="#cb87-9" aria-hidden="true" tabindex="-1"></a>ds.tos.squeeze().to_dataframe().to_csv(<span class="st">&quot;tos_salvador.csv&quot;</span>)</span></code></pre></div>
 <p>Os atributos globais <code>history</code> e <code>source_url</code>
 registram quando o recorte foi feito e de qual arquivo ele veio.</p>
 <h1 data-number="11" id="uso-como-biblioteca"><span class="header-section-number">11</span> Uso como biblioteca</h1>
@@ -1897,17 +1908,17 @@ pacote instalado via pip, importe de
 <code>netcdf_subset_tools.subset</code> (sem instalar, na pasta do
 repositório, <code>from sismom_subset import ...</code> também
 funciona):</p>
-<div class="sourceCode" id="cb87"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb87-1"><a href="#cb87-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> netcdf_subset_tools.subset <span class="im">import</span> DEFAULT_SOURCES, load_sources, parse_run, pick_files, <span class="op">\</span></span>
-<span id="cb87-2"><a href="#cb87-2" aria-hidden="true" tabindex="-1"></a>    load_meta, build_selection, write_subset, Query, parse_time</span>
-<span id="cb87-3"><a href="#cb87-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb87-4"><a href="#cb87-4" aria-hidden="true" tabindex="-1"></a>src <span class="op">=</span> load_sources(DEFAULT_SOURCES)[<span class="st">&quot;eta&quot;</span>]</span>
-<span id="cb87-5"><a href="#cb87-5" aria-hidden="true" tabindex="-1"></a>run <span class="op">=</span> parse_run(<span class="st">&quot;latest&quot;</span>, src)</span>
-<span id="cb87-6"><a href="#cb87-6" aria-hidden="true" tabindex="-1"></a>fe <span class="op">=</span> pick_files(src, run, <span class="st">&quot;tas&quot;</span>, <span class="va">None</span>)[<span class="dv">0</span>]</span>
-<span id="cb87-7"><a href="#cb87-7" aria-hidden="true" tabindex="-1"></a>meta <span class="op">=</span> load_meta(fe.url, <span class="st">&quot;tas&quot;</span>)</span>
-<span id="cb87-8"><a href="#cb87-8" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> Query(lat_min<span class="op">=-</span><span class="dv">25</span>, lat_max<span class="op">=-</span><span class="dv">21</span>, lon_min<span class="op">=-</span><span class="dv">48</span>, lon_max<span class="op">=-</span><span class="dv">44</span>,</span>
-<span id="cb87-9"><a href="#cb87-9" aria-hidden="true" tabindex="-1"></a>          start<span class="op">=</span>parse_time(<span class="st">&quot;2026-12-15&quot;</span>), end<span class="op">=</span>parse_time(<span class="st">&quot;2026-12-16&quot;</span>))</span>
-<span id="cb87-10"><a href="#cb87-10" aria-hidden="true" tabindex="-1"></a>sel, new_lon <span class="op">=</span> build_selection(meta, q)</span>
-<span id="cb87-11"><a href="#cb87-11" aria-hidden="true" tabindex="-1"></a>write_subset([(meta, sel, new_lon)], <span class="st">&quot;tas_sp.nc&quot;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb88"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb88-1"><a href="#cb88-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> netcdf_subset_tools.subset <span class="im">import</span> DEFAULT_SOURCES, load_sources, parse_run, pick_files, <span class="op">\</span></span>
+<span id="cb88-2"><a href="#cb88-2" aria-hidden="true" tabindex="-1"></a>    load_meta, build_selection, write_subset, Query, parse_time</span>
+<span id="cb88-3"><a href="#cb88-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb88-4"><a href="#cb88-4" aria-hidden="true" tabindex="-1"></a>src <span class="op">=</span> load_sources(DEFAULT_SOURCES)[<span class="st">&quot;eta&quot;</span>]</span>
+<span id="cb88-5"><a href="#cb88-5" aria-hidden="true" tabindex="-1"></a>run <span class="op">=</span> parse_run(<span class="st">&quot;latest&quot;</span>, src)</span>
+<span id="cb88-6"><a href="#cb88-6" aria-hidden="true" tabindex="-1"></a>fe <span class="op">=</span> pick_files(src, run, <span class="st">&quot;tas&quot;</span>, <span class="va">None</span>)[<span class="dv">0</span>]</span>
+<span id="cb88-7"><a href="#cb88-7" aria-hidden="true" tabindex="-1"></a>meta <span class="op">=</span> load_meta(fe.url, <span class="st">&quot;tas&quot;</span>)</span>
+<span id="cb88-8"><a href="#cb88-8" aria-hidden="true" tabindex="-1"></a>q <span class="op">=</span> Query(lat_min<span class="op">=-</span><span class="dv">25</span>, lat_max<span class="op">=-</span><span class="dv">21</span>, lon_min<span class="op">=-</span><span class="dv">48</span>, lon_max<span class="op">=-</span><span class="dv">44</span>,</span>
+<span id="cb88-9"><a href="#cb88-9" aria-hidden="true" tabindex="-1"></a>          start<span class="op">=</span>parse_time(<span class="st">&quot;2026-12-15&quot;</span>), end<span class="op">=</span>parse_time(<span class="st">&quot;2026-12-16&quot;</span>))</span>
+<span id="cb88-10"><a href="#cb88-10" aria-hidden="true" tabindex="-1"></a>sel, new_lon <span class="op">=</span> build_selection(meta, q)</span>
+<span id="cb88-11"><a href="#cb88-11" aria-hidden="true" tabindex="-1"></a>write_subset([(meta, sel, new_lon)], <span class="st">&quot;tas_sp.nc&quot;</span>)</span></code></pre></div>
 <h1 data-number="12" id="cadastrando-fontes-no-sources.yaml"><span class="header-section-number">12</span> Cadastrando fontes no
 <code>sources.yaml</code></h1>
 <p>O <code>sources.yaml</code> que vem com o pacote fica em
@@ -1938,25 +1949,25 @@ ele vale sozinho, sem as fontes do pacote (como até a versão 1.16).</li>
 </ul>
 <p>Assim, as fontes que o pacote ganhar numa versão nova aparecem
 sozinhas, sem precisar atualizar a cópia.</p>
-<div class="sourceCode" id="cb88"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb88-1"><a href="#cb88-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ~/minhas_fontes.yaml: só o que muda em relação ao pacote</span></span>
-<span id="cb88-2"><a href="#cb88-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
-<span id="cb88-3"><a href="#cb88-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">wrf</span><span class="kw">:</span><span class="co">                          # fonte nova no mesmo servidor</span></span>
-<span id="cb88-4"><a href="#cb88-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> WRF regional</span></span>
-<span id="cb88-5"><a href="#cb88-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/wrf/&#39;</span></span>
-<span id="cb88-6"><a href="#cb88-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">besm-ocean</span><span class="kw">:</span><span class="at"> </span><span class="ch">null</span><span class="co">              # esconde uma fonte do pacote</span></span></code></pre></div>
+<div class="sourceCode" id="cb89"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb89-1"><a href="#cb89-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ~/minhas_fontes.yaml: só o que muda em relação ao pacote</span></span>
+<span id="cb89-2"><a href="#cb89-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb89-3"><a href="#cb89-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">wrf</span><span class="kw">:</span><span class="co">                          # fonte nova no mesmo servidor</span></span>
+<span id="cb89-4"><a href="#cb89-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> WRF regional</span></span>
+<span id="cb89-5"><a href="#cb89-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/wrf/&#39;</span></span>
+<span id="cb89-6"><a href="#cb89-6" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">besm-ocean</span><span class="kw">:</span><span class="at"> </span><span class="ch">null</span><span class="co">              # esconde uma fonte do pacote</span></span></code></pre></div>
 <p>O arquivo tem duas seções. Em <code>defaults</code> ficam os valores
 comuns a todas as fontes, e em <code>sources</code> fica cada fonte. Os
 campos de uma fonte substituem os de <code>defaults</code>.</p>
-<div class="sourceCode" id="cb89"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb89-1"><a href="#cb89-1" aria-hidden="true" tabindex="-1"></a><span class="fu">defaults</span><span class="kw">:</span></span>
-<span id="cb89-2"><a href="#cb89-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
-<span id="cb89-3"><a href="#cb89-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
-<span id="cb89-4"><a href="#cb89-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
-<span id="cb89-5"><a href="#cb89-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;.+)_(?P&lt;table&gt;[^_]+)_(?P&lt;source_id&gt;[^_]+)_...\.nc$&#39;</span></span>
-<span id="cb89-6"><a href="#cb89-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb89-7"><a href="#cb89-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
-<span id="cb89-8"><a href="#cb89-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">eta</span><span class="kw">:</span></span>
-<span id="cb89-9"><a href="#cb89-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Eta 4.4.1 regional, atmosfera, 10 km</span></span>
-<span id="cb89-10"><a href="#cb89-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/eta/&#39;</span></span></code></pre></div>
+<div class="sourceCode" id="cb90"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb90-1"><a href="#cb90-1" aria-hidden="true" tabindex="-1"></a><span class="fu">defaults</span><span class="kw">:</span></span>
+<span id="cb90-2"><a href="#cb90-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
+<span id="cb90-3"><a href="#cb90-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://ftp.cptec.inpe.br/pesquisa/SisMOM/sismom_forecast/</span></span>
+<span id="cb90-4"><a href="#cb90-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
+<span id="cb90-5"><a href="#cb90-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;.+)_(?P&lt;table&gt;[^_]+)_(?P&lt;source_id&gt;[^_]+)_...\.nc$&#39;</span></span>
+<span id="cb90-6"><a href="#cb90-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb90-7"><a href="#cb90-7" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb90-8"><a href="#cb90-8" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">eta</span><span class="kw">:</span></span>
+<span id="cb90-9"><a href="#cb90-9" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Eta 4.4.1 regional, atmosfera, 10 km</span></span>
+<span id="cb90-10"><a href="#cb90-10" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/eta/&#39;</span></span></code></pre></div>
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -2023,20 +2034,20 @@ interativo</td>
 servidor</h2>
 <p>Se o SisMOM publicar outro modelo em
 <code>{run}/regional/wrf/</code>, basta um arquivo do usuário com:</p>
-<div class="sourceCode" id="cb90"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb90-1"><a href="#cb90-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
-<span id="cb90-2"><a href="#cb90-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">wrf</span><span class="kw">:</span></span>
-<span id="cb90-3"><a href="#cb90-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> WRF regional (exemplo)</span></span>
-<span id="cb90-4"><a href="#cb90-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/wrf/&#39;</span></span></code></pre></div>
+<div class="sourceCode" id="cb91"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb91-1"><a href="#cb91-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb91-2"><a href="#cb91-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">wrf</span><span class="kw">:</span></span>
+<span id="cb91-3"><a href="#cb91-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> WRF regional (exemplo)</span></span>
+<span id="cb91-4"><a href="#cb91-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{run}/regional/wrf/&#39;</span></span></code></pre></div>
 <h2 data-number="12.2" id="exemplo-fonte-em-outro-servidor-com-outro-padrão-de-nomes"><span class="header-section-number">12.2</span> Exemplo: fonte em outro
 servidor, com outro padrão de nomes</h2>
-<div class="sourceCode" id="cb91"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb91-1"><a href="#cb91-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
-<span id="cb91-2"><a href="#cb91-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">meu-modelo</span><span class="kw">:</span></span>
-<span id="cb91-3"><a href="#cb91-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Saídas do modelo X (pastas por ano/mês)</span></span>
-<span id="cb91-4"><a href="#cb91-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/</span></span>
-<span id="cb91-5"><a href="#cb91-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/2026/12/</span></span>
-<span id="cb91-6"><a href="#cb91-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
-<span id="cb91-7"><a href="#cb91-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{yyyy}/{mm}/{run}/&#39;</span></span>
-<span id="cb91-8"><a href="#cb91-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;[a-z0-9]+)_(?P&lt;table&gt;[a-z0-9]+)\.nc$&#39;</span></span></code></pre></div>
+<div class="sourceCode" id="cb92"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb92-1"><a href="#cb92-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb92-2"><a href="#cb92-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">meu-modelo</span><span class="kw">:</span></span>
+<span id="cb92-3"><a href="#cb92-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">description</span><span class="kw">:</span><span class="at"> Saídas do modelo X (pastas por ano/mês)</span></span>
+<span id="cb92-4"><a href="#cb92-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">base_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/</span></span>
+<span id="cb92-5"><a href="#cb92-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">runs_url</span><span class="kw">:</span><span class="at"> https://servidor.exemplo/dados/2026/12/</span></span>
+<span id="cb92-6"><a href="#cb92-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">run_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;\d{10}&#39;</span></span>
+<span id="cb92-7"><a href="#cb92-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">path</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;{yyyy}/{mm}/{run}/&#39;</span></span>
+<span id="cb92-8"><a href="#cb92-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">filename_regex</span><span class="kw">:</span><span class="at"> </span><span class="st">&#39;^(?P&lt;variable&gt;[a-z0-9]+)_(?P&lt;table&gt;[a-z0-9]+)\.nc$&#39;</span></span></code></pre></div>
 <p>O servidor precisa publicar uma listagem de diretório em HTML (como a
 do Apache) e aceitar requisições HTTP Range. Os arquivos precisam ser
 NetCDF4/HDF5.</p>
@@ -2319,10 +2330,10 @@ esta máquina: 22 núcleos, 12.1 GB livres
   lotes por variável: até 622 MB, 4 conexões cada</code></pre>
 <p>Sem <code>-q</code>, cada recorte também mostra essa linha no início.
 Exemplos de ajuste:</p>
-<div class="sourceCode" id="cb93"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb93-1"><a href="#cb93-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas pr uas vas <span class="at">-j</span> 2 ...           <span class="co"># menos variáveis ao mesmo tempo</span></span>
-<span id="cb93-2"><a href="#cb93-2" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas <span class="at">--mem-gb</span> 1 ...                <span class="co"># máquina com pouca memória livre</span></span>
-<span id="cb93-3"><a href="#cb93-3" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_CONCURRENCY</span><span class="op">=</span>8                                  <span class="co"># rede lenta ou compartilhada</span></span>
-<span id="cb93-4"><a href="#cb93-4" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_MAX_CONNECTIONS</span><span class="op">=</span>16                             <span class="co"># teto mais baixo para toda a equipe</span></span></code></pre></div>
+<div class="sourceCode" id="cb94"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb94-1"><a href="#cb94-1" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas pr uas vas <span class="at">-j</span> 2 ...           <span class="co"># menos variáveis ao mesmo tempo</span></span>
+<span id="cb94-2"><a href="#cb94-2" aria-hidden="true" tabindex="-1"></a><span class="ex">sismom-subset</span> <span class="at">-s</span> eta <span class="at">--var</span> tas <span class="at">--mem-gb</span> 1 ...                <span class="co"># máquina com pouca memória livre</span></span>
+<span id="cb94-3"><a href="#cb94-3" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_CONCURRENCY</span><span class="op">=</span>8                                  <span class="co"># rede lenta ou compartilhada</span></span>
+<span id="cb94-4"><a href="#cb94-4" aria-hidden="true" tabindex="-1"></a><span class="bu">export</span> <span class="va">SISMOM_MAX_CONNECTIONS</span><span class="op">=</span>16                             <span class="co"># teto mais baixo para toda a equipe</span></span></code></pre></div>
 <p>Na prática, o tempo de um recorte depende mais da conexão com o
 servidor do que do processador. Num notebook com 22 núcleos (Core Ultra
 7 155H, 32 GB), em 18/12/2026, os três pedidos de teste levaram, com o
@@ -2580,9 +2591,9 @@ conversão.</li>
 <h1 data-number="17" id="anexo-api-http"><span class="header-section-number">17</span> Anexo: API HTTP</h1>
 <p>O mesmo recorte também está disponível como API web (FastAPI) no
 pacote <code>eta-subset-api</code>. Para rodar:</p>
-<div class="sourceCode" id="cb95"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb95-1"><a href="#cb95-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
+<div class="sourceCode" id="cb96"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb96-1"><a href="#cb96-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uvicorn</span> app.main:app <span class="at">--port</span> 8000</span></code></pre></div>
 <p>Exemplo de chamada:</p>
-<div class="sourceCode" id="cb96"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb96-1"><a href="#cb96-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
+<div class="sourceCode" id="cb97"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb97-1"><a href="#cb97-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-OJ</span> <span class="st">&quot;http://localhost:8000/subset/2026121500/tas?bbox=-48,-25,-44,-21&amp;start=2026-12-15T00&amp;end=2026-12-16T00&quot;</span></span></code></pre></div>
 <p>A documentação interativa fica em
 <code>http://localhost:8000/docs</code>. Hoje a API atende só à fonte
 <code>eta</code>.</p>

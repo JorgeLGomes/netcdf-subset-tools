@@ -124,6 +124,7 @@ sismom-subset -s eta --var pr --bbox -50 -25 -40 -15 --acumular 24h \
 | `--short-names` | modo interativo sem nomes longos |
 | `--max-gb` | limite de leitura do servidor por variável (padrão 3 GB, comprimido; 0 = sem limite) |
 | `--acumular DURAÇÃO`, `--acum-inicio`, `--acum-passo` | soma em janelas (ex.: chuva em 24 h, nova janela a cada 6 h), em mm (veja o manual) |
+| `--interpolar` | PNG em contornos preenchidos, interpolados entre os pontos de grade (como o shaded do GrADS), em vez de uma caixa com o valor de cada ponto |
 | `--paleta auto` | PNG com escala automática pelos valores do recorte (por padrão, as variáveis com figura operacional do SisMOM usam as cores e os níveis dela) |
 | `--no-stream` | baixa tudo antes de converter (por padrão, tif/cog/png/pnggeo/asc/xml de recortes grandes são gerados por blocos de tempo enquanto o resto baixa) |
 

@@ -6,6 +6,7 @@ as entradas anteriores resumem o desenvolvimento de 15 a 18 de dezembro de 2026.
 ## v1.21 (21/12/2026)
 
 - `--version` em `sismom-subset` e `sismom-convert` mostra a versão instalada (ex.: `sismom-subset 1.21`).
+- `--interpolar` em `sismom-subset` e `sismom-convert`: PNG em contornos preenchidos, interpolados entre os pontos de grade (como o shaded do GrADS), em vez de uma caixa com o valor de cada ponto. Usa as faixas da escala operacional, ou 20 faixas de valores redondos com `--paleta auto`. `PNG_INTERPOLADO` liga o mesmo na biblioteca (usado pelo eta-clima-tools). O `pnggeo` continua com um pixel por ponto.
 
 ## v1.20 (21/12/2026)
 

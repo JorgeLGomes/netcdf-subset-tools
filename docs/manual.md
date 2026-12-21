@@ -773,6 +773,12 @@ As figuras de vento e corrente do SisMOM (`uvas`, `uva850`, `uvo`) são de veloc
 
 `--paleta auto` (no `sismom-subset` e no `sismom-convert`) volta à escala automática, ajustada aos valores do recorte, o que pode ser melhor para ver detalhes de uma área pequena.
 
+Por padrão, o PNG pinta uma caixa com o valor de cada ponto de grade, e numa área pequena os pontos aparecem como quadrados. Com `--interpolar` (no `sismom-subset` e no `sismom-convert`), o mapa sai em contornos preenchidos, interpolados linearmente entre os pontos, como o shaded do GrADS, com as mesmas faixas da escala (a operacional ou, com `--paleta auto`, 20 faixas de valores redondos). O mapa termina no último ponto de grade, meia célula antes da borda das caixas. O `pnggeo` continua com um pixel por ponto de grade, para os GIS.
+
+```bash
+sismom-subset --source eta --var tas --bbox -48 -25 -44 -21 --start 2026-12-15T00 --end 2026-12-16T00 -f png --interpolar
+```
+
 ## Detalhes e limitações
 
 - **Grade regular nos rasters:** GeoTIFF e ASCII Grid exigem espaçamento constante. Quando a latitude não é uniforme, como na grade gaussiana do BESM atmosfera em áreas grandes ou na grade do oceano global, o script interpola linearmente só na latitude e avisa. Os formatos `nc`, `grads`, `bin`, `csv` e `geojson` mantêm a grade original.
