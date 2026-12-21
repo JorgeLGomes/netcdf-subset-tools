@@ -2980,7 +2980,7 @@ def _stream_convert(parts, meta0, formats, out_dir, tmpdir, name, a, source, run
                              note=f"(fonte {source.name}, rodada {run}, bloco {k})")
                 if pending is not None:
                     made += pending.result()  # no máximo um bloco esperando conversão
-                log(f"  bloco {k}/{len(blocks)} baixado; convertendo")
+                log(f"  bloco {k}/{len(blocks)} lido; convertendo")
                 pending = ex.submit(conv, path)
             if pending is not None:
                 made += pending.result()
@@ -3044,7 +3044,8 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
     if "T" in meta0.axes:
         shape[meta0.axes["T"]] = sum(len(s[m.dims.index(m.axes["T"])]) for m, s, _ in parts)
     raw = int(np.prod(list(shape.values()))) * meta0.dtype.itemsize  # recorte descomprimido
-    log(f"  recorte {shape}: {total/1e6:,.0f} MB a ler do servidor "
+    origem = "do disco" if all(em_disco(m.url) for m, _, _ in parts) else "do servidor"
+    log(f"  recorte {shape}: {total/1e6:,.0f} MB a ler {origem} "
         f"({raw/1e6:,.0f} MB descomprimido)")
     formats_req = list(dict.fromkeys(x.lower() for x in (a.format or ["nc"])))
     nt_req = shape.get(meta0.axes.get("T"), 1) if "T" in meta0.axes else 1
@@ -3056,7 +3057,7 @@ def run_one(source, run, spec, a, q, log, out_dir_or_file, single_file):
         log(f"  espaço em disco estimado para {', '.join(formats_req)}: {disk_need/1e9:,.1f} GB")
         return None
     if a.max_gb and total > a.max_gb * 1e9:
-        raise SubsetError(f"precisaria ler {total/1e9:.1f} GB do servidor (limite {a.max_gb} GB, "
+        raise SubsetError(f"precisaria ler {total/1e9:.1f} GB {origem} (limite {a.max_gb} GB, "
                           "medido no que é lido, comprimido). "
                           "Reduza --start/--end, use --step/--levels ou aumente --max-gb.")
     check_dir = os.path.dirname(os.path.abspath(out_dir_or_file)) if single_file else out_dir_or_file
@@ -3441,6 +3442,15 @@ def main(argv=None):
         return 0
     if not a.var:
         p.error("informe --var (ou --list-vars para ver as opções)")
+    numeros = [v for v in a.var if re.fullmatch(r"[-+]?\d+(\.\d*)?", v.partition(":")[0])]
+    if numeros:
+        # --var aceita vários nomes: números soltos depois dele são coordenadas que perderam
+        # a opção (ex.: um "> " colado no início da linha de continuação, que o shell lê
+        # como redirecionamento e que leva junto o --bbox)
+        p.error(f"--var recebeu números ({' '.join(numeros)}): parecem coordenadas sem a opção "
+                "(--bbox, --lat, --lon ou --point). Se a linha foi copiada com '> ' no início, "
+                "o shell tomou o '>' como redirecionamento e gravou a saída num arquivo com o "
+                "nome da opção seguinte")
 
     q = Query(start=parse_time(a.start), end=parse_time(a.end), step=a.step,
               levels=a.levels, level_range=tuple(a.level_range) if a.level_range else None)

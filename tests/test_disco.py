@@ -143,3 +143,19 @@ def test_recorte_lido_do_disco(espelho, tmp_path, monkeypatch):
     exp = ds.tas.sel(lat=slice(-25, -20), lon=slice(-50, -45)).isel(time=slice(3, 10))
     np.testing.assert_array_equal(got.tas.values, exp.values)
     assert os.environ.get("HDF5_USE_FILE_LOCKING") == "FALSE"
+
+
+def test_log_diz_que_le_do_disco(espelho, capsys):
+    raiz, _ = espelho
+    subset.main(["--disco", str(raiz), "--source", "eta", "--run", RUN, "--var", "tas",
+                 "--bbox", "-50", "-25", "-45", "-20", "--dry-run", "--no-cache"])
+    err = capsys.readouterr().err
+    assert "a ler do disco" in err and "do servidor" not in err
+
+
+def test_numeros_em_var_sao_coordenadas_perdidas(espelho, capsys):
+    raiz, _ = espelho
+    with pytest.raises(SystemExit):
+        subset.main(["--disco", str(raiz), "--source", "eta", "--run", RUN,
+                     "--var", "tas", "-48", "-25", "-44", "-21"])
+    assert "parecem coordenadas" in capsys.readouterr().err
