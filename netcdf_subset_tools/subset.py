@@ -3305,6 +3305,8 @@ def main(argv=None):
         prog=name,
         description="Recorta NetCDF do SisMOM/CPTEC direto do servidor, sem baixar o arquivo inteiro.",
         formatter_class=argparse.RawDescriptionHelpFormatter, epilog=epilog)
+    from . import __version__
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument("--sources", default=DEFAULT_SOURCES, help="arquivo YAML de fontes (padrão: $SISMOM_SOURCES ou o sources.yaml do pacote)")
     p.add_argument("--disco", metavar="DIR",
                    help="pasta local que espelha o servidor do SisMOM (padrão: $SISMOM_DISCO, ou "

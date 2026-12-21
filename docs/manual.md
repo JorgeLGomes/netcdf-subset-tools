@@ -1,7 +1,7 @@
 ---
 title: "sismom-subset — Manual de uso"
 subtitle: "Recorte por área, período e nível dos NetCDF do SisMOM (CPTEC/INPE)"
-date: "Dezembro de 2026 · versão 1.20"
+date: "Dezembro de 2026 · versão 1.21"
 lang: pt-BR
 ---
 
@@ -62,9 +62,9 @@ Outras formas:
 # a versão estável mais recente (tag stable, recomendada)
 pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@stable"
 # uma versão específica (tag do GitHub)
-pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.20"
+pip install "netcdf-subset-tools[all] @ git+https://github.com/JorgeLGomes/netcdf-subset-tools@v1.21"
 # o .whl anexado à release no GitHub
-pip install "netcdf_subset_tools-1.20-py3-none-any.whl[all]"
+pip install "netcdf_subset_tools-1.21-py3-none-any.whl[all]"
 # a partir de um clone do repositório (-e para editar o código)
 pip install -e ".[all]"
 ```
@@ -72,6 +72,7 @@ pip install -e ".[all]"
 Depois de instalar, os comandos ficam disponíveis em qualquer pasta:
 
 ```bash
+sismom-subset --version                  # versão instalada (o mesmo em sismom-convert)
 sismom-subset --list-sources
 sismom-subset -s eta -r 2026121500 --var tas --bbox -48 -25 -44 -21 -o saida/
 sismom-convert recorte.nc --to grads tif
