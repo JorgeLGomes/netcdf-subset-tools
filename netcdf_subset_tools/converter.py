@@ -61,6 +61,9 @@ def main(argv=None):
     p.add_argument("--paleta", choices=["operacional", "auto"], default="operacional",
                    help="cores dos PNG: as das figuras operacionais do SisMOM, quando a variável tem uma "
                         "(padrão), ou escala automática pelos valores do recorte")
+    p.add_argument("--interpolar", action="store_true",
+                   help="PNG: interpola entre os pontos de grade (contornos preenchidos, como o "
+                        "shaded do GrADS) em vez de pintar uma caixa com o valor de cada ponto")
     p.add_argument("--csv-sem-cabecalho", action="store_true",
                    help="CSV só com a linha de colunas (sem as linhas '#' da grade)")
     a = p.parse_args(argv)
@@ -68,6 +71,7 @@ def main(argv=None):
         p.error("informe --to (e/ou --acumular)")
     _subset.CSV_HEADER = not a.csv_sem_cabecalho
     _subset.PALETAS_OPERACIONAIS = a.paleta == "operacional"
+    _subset.PNG_INTERPOLADO = a.interpolar
     warnings.formatwarning = lambda msg, *args, **kw: f"aviso: {msg}\n"
     rc = 0
     for path in a.files:

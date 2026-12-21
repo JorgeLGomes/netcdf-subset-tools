@@ -2535,6 +2535,10 @@ def _lon_label(x, _=None) -> str:
 
 
 PALETAS_OPERACIONAIS = True  # --paleta auto desliga: escala automática (percentis)
+# --interpolar: PNG em contornos preenchidos (interpolação linear entre os pontos de grade)
+# em vez de uma caixa por ponto
+PNG_INTERPOLADO = False
+N_FAIXAS_AUTO = 20  # faixas de cor da escala automática no PNG interpolado
 
 
 def _escala(f: Field):
@@ -2569,7 +2573,11 @@ def to_png(f: Field, base: str, undef: float | None = None) -> list[str]:
     if esc is not None:
         cmap, norm = paletas.cmap_norm(esc)
     lon_e, lat_e = _edges(f.lon), _edges(f.lat)
-    lon0, lon1, lat0, lat1 = lon_e.min(), lon_e.max(), lat_e.min(), lat_e.max()
+    interp = PNG_INTERPOLADO
+    if interp:  # contornos vão de centro a centro: o mapa termina no último ponto de grade
+        lon0, lon1, lat0, lat1 = f.lon.min(), f.lon.max(), f.lat.min(), f.lat.max()
+    else:
+        lon0, lon1, lat0, lat1 = lon_e.min(), lon_e.max(), lat_e.min(), lat_e.max()
     aspect = 1 / max(np.cos(np.deg2rad((lat0 + lat1) / 2)), 0.2)
     w_in = 8.0
     h_map = w_in * 0.78 * (lat1 - lat0) * aspect / max(lon1 - lon0, 1e-6)
@@ -2582,14 +2590,24 @@ def to_png(f: Field, base: str, undef: float | None = None) -> list[str]:
         if esc is None:
             vmin, vmax = _level_range(f, iz, div, zero)
             cores = dict(cmap=cmap, vmin=vmin, vmax=vmax)
+            from matplotlib.ticker import MaxNLocator
+            faixas = MaxNLocator(N_FAIXAS_AUTO).tick_values(vmin, vmax)  # valores redondos
+            faixas = faixas[(faixas >= vmin) & (faixas <= vmax)]
+            faixas = faixas if faixas.size >= 3 else np.linspace(vmin, vmax, N_FAIXAS_AUTO + 1)
         else:
             cores = dict(cmap=cmap, norm=norm)
+            faixas = list(esc.niveis)
         for it in range(f.nt):
             when, lev, model, run = _title_parts(f, it, iz)
             fig, ax = plt.subplots(figsize=(w_in, h_in), dpi=120)
             dado = f.data[it, iz] if esc is None else esc.converter(f.data[it, iz])
             grid = np.ma.masked_invalid(dado)
-            m = ax.pcolormesh(lon_e, lat_e, grid, shading="flat", zorder=1, rasterized=True, **cores)
+            if interp:
+                m = ax.contourf(f.lon, f.lat, grid, levels=faixas, zorder=1,
+                                extend="both" if esc is not None or not zero else "max", **cores)
+                m.set_rasterized(True)
+            else:
+                m = ax.pcolormesh(lon_e, lat_e, grid, shading="flat", zorder=1, rasterized=True, **cores)
             _draw_contours(ax, lon0, lon1)
             ax.set_xlim(lon0, lon1)
             ax.set_ylim(lat0, lat1)
@@ -3355,6 +3373,9 @@ def main(argv=None):
     p.add_argument("--paleta", choices=["operacional", "auto"], default="operacional",
                    help="cores dos PNG: as das figuras operacionais do SisMOM, quando a variável tem uma "
                         "(padrão), ou escala automática pelos valores do recorte")
+    p.add_argument("--interpolar", action="store_true",
+                   help="PNG: interpola entre os pontos de grade (contornos preenchidos, como o "
+                        "shaded do GrADS) em vez de pintar uma caixa com o valor de cada ponto")
     p.add_argument("--max-gb", type=float, default=3.0,
                    help="aborta se precisar ler mais que isso do servidor (0 = sem limite)")
     p.add_argument("--concurrency", type=int,
@@ -3394,9 +3415,10 @@ def main(argv=None):
     p.add_argument("-q", "--quiet", action="store_true")
     argv = sys.argv[1:] if argv is None else argv
     a = p.parse_args(argv)
-    global CSV_HEADER, PALETAS_OPERACIONAIS
+    global CSV_HEADER, PALETAS_OPERACIONAIS, PNG_INTERPOLADO
     CSV_HEADER = not a.csv_sem_cabecalho
     PALETAS_OPERACIONAIS = a.paleta == "operacional"
+    PNG_INTERPOLADO = a.interpolar
     CACHE["on"] = not a.no_cache
     CACHE["refresh"] = a.refresh_cache
     if a.clear_cache:

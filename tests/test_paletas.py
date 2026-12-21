@@ -66,3 +66,15 @@ def test_paleta_auto(tmp_path, monkeypatch):
         assert subset._escala(f) is None
     finally:
         f.ds.close()
+
+
+@pytest.mark.parametrize("operacional", [True, False])
+def test_png_interpolado(tmp_path, monkeypatch, operacional):
+    monkeypatch.setattr(subset, "PNG_INTERPOLADO", True)
+    monkeypatch.setattr(subset, "PALETAS_OPERACIONAIS", operacional)
+    vals = np.array([[295.0, 298.0, 301.0], [296.0, np.nan, 303.0], [297.0, 300.0, 305.0]])
+    src = _nc(tmp_path / "eta_tas.nc", "tas", vals, {"long_name": "Shelter Temperature"}, ETA)
+    out = subset.convert(src, ["png"], str(tmp_path))
+    assert len(out) == 1 and out[0].endswith(".png")
+    from PIL import Image
+    assert Image.open(out[0]).size[0] > 500
